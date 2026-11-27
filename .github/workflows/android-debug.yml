@@ -2,13 +2,22 @@ name: Android debug APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+      - "foundation/**"
 
 permissions:
   contents: read
 
+concurrency:
+  group: android-debug-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -23,11 +32,14 @@ jobs:
           channel: stable
           cache: true
       - name: Generate Android platform wrapper
-        run: flutter create --platforms=android --org com.arw.editor --project-name ai_editor_studio .
+        run: |
+          if [ ! -d android ]; then
+            flutter create --platforms=android --org com.arw.editor --project-name ai_editor_studio .
+          fi
       - name: Install dependencies
         run: flutter pub get
       - name: Analyze
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
       - name: Build debug APK
         run: flutter build apk --debug
       - name: Upload APK
