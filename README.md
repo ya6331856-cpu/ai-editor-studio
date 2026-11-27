@@ -1,21 +1,31 @@
 # AI Editor Studio
 
-Android-first photo and video editor focused on precise, selective AI editing of media imported by the user.
+An Android-first photo and video editor focused on precise, selective AI editing of media imported by the user.
 
-## Current stage
+## Current stage: local photo editor foundation
 
-Stage 0: product blueprint, lightweight Flutter app shell and free cloud debug-build workflow. This is not yet a functional media editor: import, timeline, export, AI processing, accounts and credits are not implemented.
+The app now includes:
+- Device gallery image selection and camera capture entry point
+- Local photo preview and editing workspace
+- Rotate left/right, horizontal flip and center-crop presets (Original, 1:1, 4:5, 16:9)
+- Brightness, contrast and saturation controls
+- Undo for recent adjustment actions and reset
+- Separate export to the device photo gallery
+- Image processing in a background isolate
+- Cloud-built arm64 Android debug APK published to a reusable GitHub Release
 
-## Principles
-- Preserve the original media.
-- Change only the user-selected target; protect all other regions.
-- Keep AI edits non-destructive with preview, masks/layers, undo and versions.
-- Manual editing and export cost zero AI credits.
-- Run basic editing locally wherever practical.
-- AI provider keys must never be shipped in the app.
-- No paid service or upgrade without explicit approval.
+Supported image formats for editing are JPG, PNG and WebP. Other formats may display in the system picker but are not guaranteed to decode in the editor. Video editing, AI operations, accounts and credit purchases are not implemented yet.
 
-See docs/PRODUCT_BLUEPRINT.md for scope and milestones.
+## Product rules
+
+- Preserve the original source media; export a separate copy.
+- Manual editing and export use no AI credits.
+- AI processing will only run when the user explicitly requests it and sees the cost.
+- No paid service, API or upgrade without owner approval.
+- Never ship provider API keys inside the Android application.
+
+See docs/PRODUCT_BLUEPRINT.md for the full product direction.
 
 ## Cloud build
-Open Actions, run Android debug APK, then download the APK artifact from the completed run.
+
+Open the repository's Actions tab to inspect a build. The latest testing APK is published at the android-debug-latest GitHub Release. This is a debug build, not a Play Store release.
