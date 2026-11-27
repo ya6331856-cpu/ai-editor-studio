@@ -1,14 +1,18 @@
 name: ai_editor_studio
 description: An Android-first editor for precise photo and video editing with optional selective AI tools.
 publish_to: "none"
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
-  sdk: ">=3.4.0 <4.0.0"
+  sdk: ">=3.11.0 <4.0.0"
+  flutter: ">=3.41.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  image: ^4.13.1
+  image_picker: ^1.2.4
+  gal: ^3.0.1
 
 dev_dependencies:
   flutter_test:
