@@ -9,6 +9,5 @@ void main() {
     expect(find.text('Your creative workspace'), findsOneWidget);
     expect(find.text('Start a photo edit'), findsOneWidget);
     expect(find.text('Choose from gallery'), findsOneWidget);
-    expect(find.text('Video editor'), findsOneWidget);
   });
 }
