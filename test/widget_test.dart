@@ -2,12 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ai_editor_studio/main.dart';
 
 void main() {
-  testWidgets('studio home displays the main editing entry points',
+  testWidgets('home exposes photo import and the next video milestone',
       (tester) async {
     await tester.pumpWidget(const AiEditorStudioApp());
 
     expect(find.text('Your creative workspace'), findsOneWidget);
-    expect(find.text('New photo edit'), findsOneWidget);
-    expect(find.text('New video project'), findsOneWidget);
+    expect(find.text('Start a photo edit'), findsOneWidget);
+    expect(find.text('Choose from gallery'), findsOneWidget);
+    expect(find.text('Video editor'), findsOneWidget);
   });
 }
