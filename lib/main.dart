@@ -41,7 +41,7 @@ class StudioHomePage extends StatelessWidget {
       const _Principle(icon: Icons.offline_bolt_outlined, title: 'Manual tools stay free', detail: 'AI credits are reserved for AI processing.'),
       const SizedBox(height: 24),
       const Center(child: Text('EARLY FOUNDATION BUILD  •  0.1.0', style: TextStyle(color: Color(0xFF626D80), fontSize: 10, letterSpacing: 1.1)))
-    ]))));
+    ])));
   static void _comingSoon(BuildContext context) => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Media import is planned for the next development stage.')));
 }
 
