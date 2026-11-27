@@ -67,7 +67,7 @@ Uint8List processPhotoBytesSync({
         final cropWidth = math.max(
           1,
           (output.height * cropAspectRatio).round(),
-        );
+        ).toInt();
         output = img.copyCrop(
           output,
           x: (output.width - cropWidth) ~/ 2,
@@ -79,7 +79,7 @@ Uint8List processPhotoBytesSync({
         final cropHeight = math.max(
           1,
           (output.width / cropAspectRatio).round(),
-        );
+        ).toInt();
         output = img.copyCrop(
           output,
           x: 0,
