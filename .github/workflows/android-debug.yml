@@ -44,7 +44,7 @@ jobs:
           text = manifest.read_text()
           permission = '    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />'
           if permission not in text:
-              text = text.replace("    <application", permission + "\\n    <application", 1)
+              text = text.replace("    <application", permission + "\n    <application", 1)
           manifest.write_text(text)
           gradle = Path("android/app/build.gradle.kts")
           if gradle.exists():
@@ -67,15 +67,12 @@ jobs:
           set -euo pipefail
           APK_PATH="build/app/outputs/flutter-apk/app-debug.apk"
           TAG="android-debug-latest"
-
           test -s "$APK_PATH"
-
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" \
               --target "$GITHUB_SHA" \
               --title "AI Editor Studio — Latest Debug APK" \
               --notes "Automatically generated Android debug build. This is a testing build, not a Play Store release."
           fi
-
           gh release upload "$TAG" "$APK_PATH" --clobber
           echo "APK published: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
