@@ -1,0 +1,378 @@
+import json
+import os
+import secrets
+import time
+from datetime import date, timedelta
+from io import BytesIO
+from pathlib import Path
+from typing import Any
+
+from cryptography.fernet import Fernet, InvalidToken
+from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import RedirectResponse
+from google.auth.transport.requests import Request as GoogleRequest
+from google.oauth2.credentials import Credentials
+from google_auth_oauthlib.flow import Flow
+from googleapiclient.discovery import build
+from googleapiclient.errors import HttpError
+from googleapiclient.http import MediaIoBaseUpload
+
+from .storage import project_counts, record_youtube_upload
+
+router = APIRouter(prefix="/api/youtube", tags=["YouTube"])
+SCOPES = [
+    "https://www.googleapis.com/auth/youtube.readonly",
+    "https://www.googleapis.com/auth/yt-analytics.readonly",
+    "https://www.googleapis.com/auth/youtube.upload",
+]
+GOOGLE_AUTH_URI = "https://accounts.google.com/o/oauth2/auth"
+GOOGLE_TOKEN_URI = "https://oauth2.googleapis.com/token"
+_pending_states: dict[str, float] = {}
+
+
+def _config() -> dict[str, str]:
+    return {
+        "client_id": os.getenv("GOOGLE_CLIENT_ID", "").strip(),
+        "client_secret": os.getenv("GOOGLE_CLIENT_SECRET", "").strip(),
+        "redirect_uri": os.getenv("GOOGLE_REDIRECT_URI", "").strip(),
+        "encryption_key": os.getenv("YOUTUBE_TOKEN_ENCRYPTION_KEY", "").strip(),
+    }
+
+
+def _configured() -> bool:
+    cfg = _config()
+    return all(cfg.values())
+
+
+def _token_path() -> Path:
+    path = Path(os.getenv("YOUTUBE_TOKEN_FILE", "backend/data/youtube-token.enc"))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _fernet() -> Fernet:
+    key = _config()["encryption_key"]
+    if not key:
+        raise HTTPException(status_code=503, detail="YouTube secure token storage is not configured.")
+    try:
+        return Fernet(key.encode("utf-8"))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="YOUTUBE_TOKEN_ENCRYPTION_KEY is invalid.") from exc
+
+
+def _build_flow(state: str | None = None) -> Flow:
+    cfg = _config()
+    if not _configured():
+        raise HTTPException(
+            status_code=503,
+            detail="YouTube connection is not configured yet. Add the Google OAuth settings and encryption key to the backend environment.",
+        )
+    client_config = {
+        "web": {
+            "client_id": cfg["client_id"],
+            "client_secret": cfg["client_secret"],
+            "redirect_uris": [cfg["redirect_uri"]],
+            "auth_uri": GOOGLE_AUTH_URI,
+            "token_uri": GOOGLE_TOKEN_URI,
+        }
+    }
+    return Flow.from_client_config(
+        client_config,
+        scopes=SCOPES,
+        state=state,
+        redirect_uri=cfg["redirect_uri"],
+    )
+
+
+def _save_credentials(credentials: Credentials) -> None:
+    token_path = _token_path()
+    encrypted = _fernet().encrypt(credentials.to_json().encode("utf-8"))
+    token_path.write_bytes(encrypted)
+    try:
+        token_path.chmod(0o600)
+    except OSError:
+        pass
+
+
+def _load_credentials() -> Credentials | None:
+    token_path = _token_path()
+    if not token_path.exists():
+        return None
+    try:
+        decrypted = _fernet().decrypt(token_path.read_bytes())
+        info = json.loads(decrypted.decode("utf-8"))
+        credentials = Credentials.from_authorized_user_info(info, scopes=SCOPES)
+        if credentials.expired and credentials.refresh_token:
+            credentials.refresh(GoogleRequest())
+            _save_credentials(credentials)
+        if not credentials.valid:
+            return None
+        return credentials
+    except (InvalidToken, ValueError, KeyError, OSError, json.JSONDecodeError):
+        return None
+
+
+def _google_services() -> tuple[Any, Any]:
+    credentials = _load_credentials()
+    if not credentials:
+        raise HTTPException(status_code=401, detail="Connect your YouTube channel first.")
+    youtube = build("youtube", "v3", credentials=credentials, cache_discovery=False)
+    analytics = build("youtubeAnalytics", "v2", credentials=credentials, cache_discovery=False)
+    return youtube, analytics
+
+
+def _rows_by_header(response: dict[str, Any]) -> list[dict[str, Any]]:
+    headers = [item.get("name") for item in response.get("columnHeaders", [])]
+    return [dict(zip(headers, row)) for row in response.get("rows", [])]
+
+
+@router.get("/status")
+def youtube_status():
+    cfg = _config()
+    token_connected = _token_path().exists() and bool(cfg["encryption_key"])
+    connected = bool(_load_credentials()) if token_connected else False
+    return {
+        "configured": _configured(),
+        "connected": connected,
+        "needs_google_oauth_setup": not _configured(),
+        "message": (
+            "YouTube channel connected."
+            if connected
+            else "Add Google OAuth environment settings, then connect your channel."
+            if not _configured()
+            else "Connect your YouTube channel to load private analytics and upload videos."
+        ),
+        "scopes_requested": ["channel read", "YouTube Analytics read", "video upload"],
+    }
+
+
+@router.get("/connect")
+def youtube_connect():
+    flow = _build_flow()
+    state = secrets.token_urlsafe(32)
+    _pending_states[state] = time.time()
+    # Keep only recent one-time states for this single-owner personal studio.
+    now = time.time()
+    for old_state, created_at in list(_pending_states.items()):
+        if now - created_at > 600:
+            _pending_states.pop(old_state, None)
+    authorization_url, _ = flow.authorization_url(
+        access_type="offline",
+        include_granted_scopes="true",
+        prompt="consent",
+        state=state,
+    )
+    return {"authorization_url": authorization_url}
+
+
+@router.get("/oauth/callback")
+def youtube_oauth_callback(code: str | None = None, state: str | None = None, error: str | None = None):
+    frontend_url = os.getenv("WEB_APP_URL", "http://localhost:3000").rstrip("/")
+    if error:
+        return RedirectResponse(f"{frontend_url}/?youtube=denied")
+    created_at = _pending_states.pop(state or "", None)
+    if not code or not state or created_at is None or time.time() - created_at > 600:
+        raise HTTPException(status_code=400, detail="YouTube authorization state is missing, expired, or invalid. Start Connect YouTube again.")
+    flow = _build_flow(state=state)
+    try:
+        flow.fetch_token(code=code)
+        credentials = flow.credentials
+        if not credentials.refresh_token:
+            raise HTTPException(status_code=400, detail="Google did not return a refresh token. Disconnect the app from Google Account permissions, then connect again.")
+        _save_credentials(credentials)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="YouTube authorization could not be completed. Check the OAuth redirect URI and Google consent setup.") from exc
+    return RedirectResponse(f"{frontend_url}/?youtube=connected")
+
+
+@router.post("/disconnect")
+def youtube_disconnect():
+    token_path = _token_path()
+    if token_path.exists():
+        token_path.unlink()
+    return {"connected": False, "message": "Local YouTube connection removed. You can also revoke this app in your Google Account permissions."}
+
+
+def _get_channel_summary(youtube: Any) -> dict[str, Any]:
+    response = youtube.channels().list(part="snippet,statistics,contentDetails", mine=True).execute()
+    items = response.get("items", [])
+    if not items:
+        raise HTTPException(status_code=404, detail="No YouTube channel was found for the connected Google account.")
+    channel = items[0]
+    statistics = channel.get("statistics", {})
+    related = channel.get("contentDetails", {}).get("relatedPlaylists", {})
+    uploads_playlist = related.get("uploads")
+    upload_count = 0
+    if uploads_playlist:
+        playlist = youtube.playlistItems().list(
+            part="id",
+            playlistId=uploads_playlist,
+            maxResults=1,
+        ).execute()
+        upload_count = int(playlist.get("pageInfo", {}).get("totalResults", 0))
+    return {
+        "channel_id": channel.get("id"),
+        "channel_title": channel.get("snippet", {}).get("title", "YouTube channel"),
+        "channel_thumbnail": channel.get("snippet", {}).get("thumbnails", {}).get("default", {}).get("url"),
+        "subscriber_count": int(statistics.get("subscriberCount", 0)),
+        "subscriber_count_hidden": bool(statistics.get("hiddenSubscriberCount", False)),
+        "channel_total_views": int(statistics.get("viewCount", 0)),
+        "channel_total_uploads": upload_count,
+        "uploads_playlist_id": uploads_playlist,
+    }
+
+
+def _recent_uploads(youtube: Any, playlist_id: str | None) -> list[dict[str, Any]]:
+    if not playlist_id:
+        return []
+    playlist = youtube.playlistItems().list(
+        part="contentDetails",
+        playlistId=playlist_id,
+        maxResults=12,
+    ).execute()
+    ids = [
+        item.get("contentDetails", {}).get("videoId")
+        for item in playlist.get("items", [])
+        if item.get("contentDetails", {}).get("videoId")
+    ]
+    if not ids:
+        return []
+    response = youtube.videos().list(
+        part="snippet,statistics,contentDetails,status",
+        id=",".join(ids),
+    ).execute()
+    videos = []
+    for item in response.get("items", []):
+        snippet = item.get("snippet", {})
+        stats = item.get("statistics", {})
+        videos.append({
+            "video_id": item.get("id"),
+            "title": snippet.get("title", "Untitled video"),
+            "published_at": snippet.get("publishedAt"),
+            "thumbnail": snippet.get("thumbnails", {}).get("medium", {}).get("url")
+                or snippet.get("thumbnails", {}).get("default", {}).get("url"),
+            "views": int(stats.get("viewCount", 0)),
+            "likes": int(stats.get("likeCount", 0)),
+            "comments": int(stats.get("commentCount", 0)),
+            "privacy_status": item.get("status", {}).get("privacyStatus"),
+            "duration": item.get("contentDetails", {}).get("duration"),
+            "youtube_url": f"https://www.youtube.com/watch?v={item.get('id')}",
+        })
+    videos.sort(key=lambda item: item.get("published_at") or "", reverse=True)
+    return videos
+
+
+def _shorts_analytics(analytics: Any, days: int) -> dict[str, Any]:
+    today = date.today()
+    start_date = today - timedelta(days=days - 1)
+    metrics = "views,engagedViews,likes,comments,shares,estimatedMinutesWatched"
+    all_time = analytics.reports().query(
+        ids="channel==MINE",
+        startDate="2019-01-01",
+        endDate=today.isoformat(),
+        metrics=metrics,
+        dimensions="creatorContentType",
+    ).execute()
+    all_time_rows = _rows_by_header(all_time)
+    shorts_all_time = next((row for row in all_time_rows if row.get("creatorContentType") == "SHORTS"), {})
+    recent = analytics.reports().query(
+        ids="channel==MINE",
+        startDate=start_date.isoformat(),
+        endDate=today.isoformat(),
+        metrics="views,engagedViews,likes,comments,shares,estimatedMinutesWatched",
+        dimensions="day,creatorContentType",
+    ).execute()
+    recent_rows = [row for row in _rows_by_header(recent) if row.get("creatorContentType") == "SHORTS"]
+    recent_totals: dict[str, int | float] = {
+        key: sum(float(row.get(key) or 0) for row in recent_rows)
+        for key in ["views", "engagedViews", "likes", "comments", "shares", "estimatedMinutesWatched"]
+    }
+    top = analytics.reports().query(
+        ids="channel==MINE",
+        startDate="2019-01-01",
+        endDate=today.isoformat(),
+        metrics=metrics + ",averageViewDuration",
+        dimensions="video,creatorContentType",
+        sort="-views",
+        maxResults=200,
+    ).execute()
+    short_videos = [
+        row for row in _rows_by_header(top)
+        if row.get("creatorContentType") == "SHORTS"
+    ]
+    return {
+        "lifetime": {key: float(shorts_all_time.get(key) or 0) for key in ["views", "engagedViews", "likes", "comments", "shares", "estimatedMinutesWatched"]},
+        "recent": recent_totals,
+        "recent_days": days,
+        "top_shorts_analytics_rows": short_videos,
+        "top_shorts_limit": 200,
+        "top_shorts_may_be_capped": len(short_videos) >= 200,
+        "metric_note": "Since March 31, 2025, Shorts views count starts and replays; engaged views preserve the previous engaged-view definition.",
+    }
+
+
+@router.get("/dashboard")
+def youtube_dashboard(days: int = Query(default=28, ge=7, le=365)):
+    youtube, analytics = _google_services()
+    try:
+        channel = _get_channel_summary(youtube)
+        shorts = _shorts_analytics(analytics, days)
+        uploads = _recent_uploads(youtube, channel.get("uploads_playlist_id"))
+        local_counts = project_counts()
+        return {
+            "connected": True,
+            "channel": channel,
+            "shorts": shorts,
+            "recent_uploads": uploads,
+            "personal_studio": local_counts,
+            "refreshed_at": date.today().isoformat(),
+        }
+    except HttpError as exc:
+        raise HTTPException(status_code=502, detail="YouTube returned an error while loading channel analytics. Check API access and try again.") from exc
+
+
+@router.post("/upload")
+async def youtube_upload(
+    file: UploadFile = File(...),
+    title: str = Form(..., min_length=1, max_length=100),
+    description: str = Form(default="", max_length=5000),
+    privacy_status: str = Form(default="private"),
+):
+    if privacy_status not in {"private", "unlisted", "public"}:
+        raise HTTPException(status_code=422, detail="Privacy must be private, unlisted, or public.")
+    if file.content_type not in {"video/mp4", "video/quicktime", "video/webm"}:
+        raise HTTPException(status_code=415, detail="Upload a supported video file (MP4, MOV, or WebM).")
+    content = await file.read()
+    if not content:
+        raise HTTPException(status_code=400, detail="The selected video file is empty.")
+    if len(content) > 512 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="This personal studio upload limit is 512 MB.")
+    youtube, _ = _google_services()
+    body = {
+        "snippet": {"title": title.strip(), "description": description, "categoryId": "22"},
+        "status": {"privacyStatus": privacy_status, "selfDeclaredMadeForKids": False},
+    }
+    media = MediaIoBaseUpload(
+        BytesIO(content),
+        mimetype=file.content_type,
+        chunksize=8 * 1024 * 1024,
+        resumable=True,
+    )
+    try:
+        result = youtube.videos().insert(part="snippet,status", body=body, media_body=media).execute()
+    except HttpError as exc:
+        raise HTTPException(status_code=502, detail="YouTube could not publish this video. Check channel upload permissions and API quota.") from exc
+    video_id = result.get("id")
+    if not video_id:
+        raise HTTPException(status_code=502, detail="YouTube did not return a video ID after upload.")
+    record_youtube_upload(video_id, title.strip(), privacy_status)
+    return {
+        "uploaded": True,
+        "video_id": video_id,
+        "title": title.strip(),
+        "privacy_status": privacy_status,
+        "youtube_url": f"https://www.youtube.com/shorts/{video_id}",
+        "message": "Video uploaded. YouTube may take some time to finish processing it.",
+    }
