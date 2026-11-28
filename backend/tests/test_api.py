@@ -79,3 +79,26 @@ def test_plan_rejects_unsupported_aspect_ratio():
         json={"title": "Bad format", "script": "This script is long enough to pass validation.", "aspect_ratio": "4:3"},
     )
     assert response.status_code == 422
+
+
+def test_cloud_cost_preview_is_preview_only_and_paid_jobs_stay_disabled(monkeypatch):
+    monkeypatch.setenv("CLOUD_PAID_JOBS_ENABLED", "false")
+    response = client.post(
+        "/api/cloud-render/cost-preview",
+        json={"gpu_seconds": 600, "gpu_rate_paise_per_hour": 10000},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["currency"] == "INR"
+    assert payload["estimate"]["total_paise"] == 1667
+    assert payload["decision"]["allowed"] is False
+    assert payload["decision"]["paid_jobs_enabled"] is False
+    assert "never starts" in payload["note"] or "No provider" in payload["note"]
+
+
+def test_cloud_cost_preview_rejects_negative_runtime():
+    response = client.post(
+        "/api/cloud-render/cost-preview",
+        json={"gpu_seconds": -1, "gpu_rate_paise_per_hour": 10000},
+    )
+    assert response.status_code == 422
