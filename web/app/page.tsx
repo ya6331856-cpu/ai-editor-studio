@@ -574,7 +574,7 @@ export default function Home() {
       {plan && <section className="panel storyboard-panel"><div className="panel-heading"><div><span className="eyebrow">SAVED PROJECT #{plan.project_id}</span><h2>{plan.project_title} · {plan.scenes.length} scenes</h2></div><span className="state-pill">{plan.total_estimated_duration_seconds}s estimated</span></div><p className="metric-note">{plan.message}</p>
         <div className="render-action-panel">
           <div><b>Generate the video on your own machine</b><small>Uses ComfyUI for scene images, Piper for voice and FFmpeg for a vertical MP4. No paid AI provider is used.</small></div>
-          {capabilities?.render_ready ? <button className="primary-btn" disabled={rendering || renderJob?.status === 'queued' || renderJob?.status === 'running'} onClick={queueRender}>{rendering ? 'Queueing…' : 'Generate & render MP4'} <Video size={15}/></button> : <span className="state-pill">Local tools not ready</span>}
+          {capabilities?.render_ready ? <button className="primary-btn" disabled={rendering || plan.shorts_duration_check !== 'within_3_minutes' || renderJob?.status === 'queued' || renderJob?.status === 'running'} onClick={queueRender}>{rendering ? 'Queueing…' : 'Generate & render MP4'} <Video size={15}/></button> : <span className="state-pill">Local tools not ready</span>}
         </div>
         {!capabilities?.render_ready && <p className="metric-note">To enable video rendering, install FFmpeg/ffprobe, ComfyUI with a checkpoint model, and Piper with a voice model. Start the local worker using python -m worker.run in the backend folder.</p>}
         {renderJob && <div className="render-job-card">
