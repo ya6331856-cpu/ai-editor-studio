@@ -9,7 +9,12 @@ import {
 } from 'lucide-react';
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '');
-function apiFetch(path: string, init: RequestInit = {}) { return fetch(`${API_BASE}${path}`, { ...init, credentials: 'include' }); }
+function apiFetch(path: string, init: RequestInit = {}) {
+  const method = (init.method || 'GET').toUpperCase();
+  const headers = new Headers(init.headers);
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) headers.set('X-Studio-Request', '1');
+  return fetch(`${API_BASE}${path}`, { ...init, headers, credentials: 'include' });
+}
 const navItems = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'studio', label: 'AI Video Studio', icon: WandSparkles },
