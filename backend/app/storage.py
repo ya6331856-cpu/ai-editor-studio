@@ -9,7 +9,11 @@ from typing import Any
 def database_path() -> Path:
     configured = os.getenv("STUDIO_DB_PATH")
     path = Path(configured) if configured else Path(__file__).resolve().parent.parent / "data" / "studio.sqlite3"
-    path.parent.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        path.parent.chmod(0o700)
+    except OSError:
+        pass
     return path
 
 
@@ -40,6 +44,10 @@ def connect() -> sqlite3.Connection:
         )"""
     )
     connection.commit()
+    try:
+        database_path().chmod(0o600)
+    except OSError:
+        pass
     return connection
 
 
