@@ -291,6 +291,32 @@ export default function Home() {
     }
   }
 
+  async function openProject(project: Project) {
+    setError('');
+    setNotice('');
+    try {
+      const response = await apiFetch(`/api/projects/${project.id}`, { cache: 'no-store' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || 'Could not open this saved project.');
+      const savedPlan = data.storyboard || {};
+      const character = savedPlan.characters?.[0];
+      setTitle(data.title || project.title);
+      setScript(data.script || '');
+      setStyle(savedPlan.style || 'Storytelling');
+      setCharacterName(character?.name || '');
+      setCharacterAppearance(character?.appearance || '');
+      setCharacterClothing(character?.clothing || '');
+      setCharacterIdentifiers(character?.identifiers || '');
+      setUseLocalAI(savedPlan.director_mode === 'ollama_local_ai');
+      setPlan({ ...savedPlan, project_id: data.id, project_title: data.title || project.title });
+      setRenderJob(null);
+      setNotice('Saved script and storyboard loaded. You can review it or queue another render.');
+      setActivePage('studio');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not open the saved project.');
+    }
+  }
+
   async function createStoryboard() {
     if (!title.trim() || script.trim().length < 20) {
       setError('Add a project title and paste a script of at least 20 characters.');
@@ -454,7 +480,7 @@ export default function Home() {
       </div>}
       <div className="bottom-grid">
         <section className="panel"><div className="panel-heading"><div><span className="eyebrow">RECENT WORK</span><h2>My AI projects</h2></div><button className="text-button" onClick={() => setActivePage('activity')}>Activity <ArrowUpRight size={13}/></button></div>
-          {projects.length ? projects.slice(0, 4).map(project => <div className="project-row" key={project.id}><span className="project-icon"><FileText size={17}/></span><div><b>{project.title}</b><small>{project.word_count} words · {project.estimated_seconds}s storyboard · {dateLabel(project.created_at)}</small></div><span className="state-pill">Storyboard</span></div>) : <div className="empty-inline"><FileText size={20}/>Your saved scripts and storyboards will appear here.</div>}
+          {projects.length ? projects.slice(0, 4).map(project => <div className="project-row" key={project.id}><span className="project-icon"><FileText size={17}/></span><div><b>{project.title}</b><small>{project.word_count} words · {project.estimated_seconds}s storyboard · {dateLabel(project.created_at)}</small></div><button className="text-button project-open" onClick={() => openProject(project)}>Open <ArrowUpRight size={13}/></button></div>) : <div className="empty-inline"><FileText size={20}/>Your saved scripts and storyboards will appear here.</div>}
         </section>
         <section className="panel"><div className="panel-heading"><div><span className="eyebrow">CREATION PIPELINE</span><h2>AI production readiness</h2></div></div>
           <CapabilityLine label="Local video rendering (FFmpeg)" ready={!!capabilities?.ffmpeg.available}/>
@@ -575,7 +601,7 @@ export default function Home() {
   function ActivityPage() {
     return <div className="page-stack"><div className="page-intro"><span className="eyebrow"><History size={13}/> CREATOR LOG</span><h1>Activity history</h1><p>Your saved scripts, storyboards and uploads made through this personal studio.</p></div>
       <section className="panel activity-panel">{events.length ? events.map(event => <div className="activity-row" key={event.id}><span className="activity-icon">{event.event_type === 'youtube_short_uploaded' ? <Youtube size={17}/> : event.event_type.startsWith('render_') ? <Video size={17}/> : <FileText size={17}/>}</span><div><b>{event.title}</b><small>{event.event_type === 'youtube_short_uploaded' ? 'Short uploaded to YouTube' : event.event_type === 'render_queued' ? 'Local video render queued' : event.event_type === 'render_completed' ? 'Final MP4 rendered and saved' : event.event_type === 'render_failed' ? 'Local video render failed' : 'Script and storyboard saved'} · {dateLabel(event.created_at)}</small></div>{event.reference_id && <span className="event-ref">#{event.reference_id}</span>}</div>) : <div className="empty-inline"><History size={22}/>Activity will appear here after you create a storyboard or upload a Short.</div>}</section>
-      <section className="panel"><div className="panel-heading"><div><span className="eyebrow">SAVED PROJECTS</span><h2>My scripts & storyboards</h2></div></div>{projects.length ? projects.map(project => <div className="project-row" key={project.id}><span className="project-icon"><FileText size={17}/></span><div><b>{project.title}</b><small>{project.word_count} words · {project.estimated_seconds}s storyboard · {dateLabel(project.created_at)}</small></div><span className="state-pill">{project.status}</span></div>) : <div className="empty-inline">No saved projects yet.</div>}</section>
+      <section className="panel"><div className="panel-heading"><div><span className="eyebrow">SAVED PROJECTS</span><h2>My scripts & storyboards</h2></div></div>{projects.length ? projects.map(project => <div className="project-row" key={project.id}><span className="project-icon"><FileText size={17}/></span><div><b>{project.title}</b><small>{project.word_count} words · {project.estimated_seconds}s storyboard · {dateLabel(project.created_at)}</small></div><button className="text-button project-open" onClick={() => openProject(project)}>Open <ArrowUpRight size={13}/></button></div>) : <div className="empty-inline">No saved projects yet.</div>}</section>
     </div>;
   }
 
