@@ -67,3 +67,18 @@ def test_owner_password_gate_and_login_cookie(monkeypatch):
 
     authorized = client.get("/api/projects", cookies=login_response.cookies)
     assert authorized.status_code == 200
+
+
+def test_production_mode_fails_closed_without_owner_password(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.delenv("STUDIO_ACCESS_PASSWORD", raising=False)
+    monkeypatch.delenv("STUDIO_SESSION_SECRET", raising=False)
+
+    status = client.get("/api/auth/status")
+    assert status.json()["password_required"] is True
+
+    protected = client.get("/api/projects")
+    assert protected.status_code == 401
+
+    login = client.post("/api/auth/login", json={"password": "anything-at-all"})
+    assert login.status_code == 503
