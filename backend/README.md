@@ -1,42 +1,38 @@
-# Creator Studio Backend
+# Personal Creator Studio Backend
 
-FastAPI backend for the personal YouTube Creator Studio.
+FastAPI backend and local render worker for the personal YouTube Creator Studio.
 
-## Run locally
+## Run the API
 ```bash
+cd backend
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
 
-Health: `GET /health`  
-API docs: `http://localhost:8000/docs`
-
-## Environment
-Copy `.env.example` to `.env` and configure:
-- `STUDIO_ACCESS_PASSWORD`: optional owner-only password gate. Set this before exposing the API publicly.
-- `STUDIO_SESSION_SECRET`: random value at least 32 characters, required when password gate is set.
-- `STUDIO_COOKIE_SECURE=true`: set with HTTPS frontend and backend origins.
-- `CORS_ORIGINS`: exact frontend origin(s).
-- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`: OAuth client for a Google Cloud project with YouTube Data API v3 and YouTube Analytics API enabled.
-- `YOUTUBE_TOKEN_ENCRYPTION_KEY`: Fernet key to encrypt the local Google refresh token.
-- `WEB_APP_URL`: frontend URL to return to after OAuth.
-
-Generate a token encryption key:
+## Run the render worker
+In a second terminal, from the same `backend/` folder and virtual environment:
 ```bash
-python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+python -m worker.run
 ```
+The worker checks the SQLite queue every few seconds and renders jobs locally. It must remain running until jobs finish.
 
-Do not commit `.env`, database files, or encrypted credential files.
+## Configure local media tools
+Copy `.env.example` to `.env` and load those variables in your shell/service:
+- `COMFYUI_BASE_URL`, `COMFYUI_CHECKPOINT`: local ComfyUI API and exact checkpoint filename.
+- `PIPER_COMMAND`, `PIPER_MODEL_PATH`: Piper executable and ONNX voice model.
+- `FFMPEG_COMMAND`, `FFPROBE_COMMAND`: installed media binaries.
+- `OLLAMA_MODEL`, `OLLAMA_BASE_URL`: optional local AI director.
+- `STUDIO_RENDER_DIR`: optional absolute private output folder.
 
-## Implemented routes
-- `GET /api/auth/status`, `POST /api/auth/login`, `POST /api/auth/logout`
-- `GET /api/youtube/status`, `GET /api/youtube/connect`, `GET /api/youtube/oauth/callback`, `POST /api/youtube/disconnect`
-- `GET /api/youtube/dashboard?days=28`
-- `POST /api/youtube/upload` — uploads an already rendered video; defaults to Private when selected in the UI.
-- `GET /api/projects`, `GET /api/activity`, `GET /api/studio/capabilities`
-- `POST /api/projects/plan` — create and save a rule-based Shorts storyboard.
+ComfyUI should be running with an image checkpoint loaded/available. Piper needs a compatible local voice model. FFmpeg must support libx264, AAC and the subtitles/libass filter.
 
-## Status and limitations
-The YouTube integration requires owner-managed Google OAuth setup before it can access real channel data. The current script planner saves storyboards only. Actual AI image/video generation, TTS, FFmpeg rendering and an automatic render-and-upload job are not connected yet. No paid AI provider is enabled.
+## YouTube integration
+Set Google OAuth client ID, secret, exact callback URL, Fernet key and `WEB_APP_URL`. Enable YouTube Data API v3 and YouTube Analytics API in the Google Cloud project. Then connect the channel through the dashboard.
+
+## Private deployment
+Set `APP_ENV=production`, `STUDIO_ACCESS_PASSWORD`, `STUDIO_SESSION_SECRET` (32+ random characters), exact `CORS_ORIGINS`, and secure cookies for HTTPS. Never expose the API without owner authentication. Keep `backend/data/` and all secrets private.
+
+## Limitations
+The renderer currently creates an MP4 from AI-generated still images, Piper narration, captions and cuts. It is not a text-to-video generative model. Character identity is not locked with a reference image; background music, SFX and full-motion video generation remain future work. No paid AI provider is enabled.
