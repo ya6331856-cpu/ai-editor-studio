@@ -586,6 +586,7 @@ def _validate_vertical_short_video(video_path: Path) -> dict[str, Any]:
 def _upload_video_path(
     video_path: Path,
     *,
+    mimetype: str,
     title: str,
     description: str,
     tags: str,
@@ -624,7 +625,7 @@ def _upload_video_path(
     }
     media = MediaFileUpload(
         str(video_path),
-        mimetype="video/mp4",
+        mimetype=mimetype,
         chunksize=8 * 1024 * 1024,
         resumable=True,
     )
@@ -680,6 +681,7 @@ async def youtube_upload(
             raise HTTPException(status_code=400, detail="The selected video file is empty.")
         return _upload_video_path(
             temporary_path,
+            mimetype=file.content_type,
             title=title,
             description=description,
             tags=tags,
@@ -712,6 +714,7 @@ def youtube_upload_render(
         raise HTTPException(status_code=404, detail="The rendered video file is missing or outside the private render folder.")
     return _upload_video_path(
         video_path,
+        mimetype="video/mp4",
         title=title,
         description=description,
         tags=tags,
