@@ -446,8 +446,8 @@ def _validate_vertical_short_video(content: bytes, original_filename: str | None
         duration = float(probe.get("format", {}).get("duration") or 0)
         if width <= 0 or height <= width:
             raise HTTPException(status_code=422, detail="This upload must be portrait/vertical (height greater than width) to be counted as a Short.")
-        if duration <= 0 or duration > 60:
-            raise HTTPException(status_code=422, detail=f"This studio currently accepts Shorts up to 60 seconds. Detected duration: {duration:.1f} seconds.")
+        if duration <= 0 or duration > 180:
+            raise HTTPException(status_code=422, detail=f"This studio currently accepts Shorts up to 180 seconds. Detected duration: {duration:.1f} seconds.")
         return {"width": width, "height": height, "duration_seconds": duration}
     except HTTPException:
         raise
