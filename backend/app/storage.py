@@ -179,6 +179,7 @@ def enqueue_render_job(project_id: int) -> int:
             (project_id,),
         )
         job_id = int(cursor.lastrowid)
+        connection.execute("UPDATE projects SET status = 'render_queued', updated_at = CURRENT_TIMESTAMP WHERE id = ?", (project_id,))
         connection.execute(
             "INSERT INTO activity_events (event_type, title, reference_id, details_json) VALUES (?, ?, ?, ?)",
             ("render_queued", project["title"], str(job_id), json.dumps({"project_id": project_id})),
@@ -203,6 +204,7 @@ def claim_next_render_job() -> dict[str, Any] | None:
                WHERE id = ? AND status = 'queued'""",
             (job_id,),
         )
+        connection.execute("UPDATE projects SET status = 'rendering', updated_at = CURRENT_TIMESTAMP WHERE id = ?", (int(row["project_id"]),))
         project = connection.execute("SELECT * FROM projects WHERE id = ?", (int(row["project_id"]),)).fetchone()
         job = connection.execute("SELECT * FROM render_jobs WHERE id = ?", (job_id,)).fetchone()
         connection.commit()
@@ -260,6 +262,22 @@ def get_render_job(job_id: int) -> dict[str, Any] | None:
 def record_render_completed(job_id: int, project_id: int, title: str, output_path: str) -> None:
     with db_session() as connection:
         connection.execute(
+            "UPDATE projects SET status = 'rendered', updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (project_id,),
+        )
+        connection.execute(
             "INSERT INTO activity_events (event_type, title, reference_id, details_json) VALUES (?, ?, ?, ?)",
             ("render_completed", title, str(job_id), json.dumps({"project_id": project_id, "output_path": output_path})),
+        )
+
+
+def record_render_failed(job_id: int, project_id: int, title: str, error: str) -> None:
+    with db_session() as connection:
+        connection.execute(
+            "UPDATE projects SET status = 'render_failed', updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (project_id,),
+        )
+        connection.execute(
+            "INSERT INTO activity_events (event_type, title, reference_id, details_json) VALUES (?, ?, ?, ?)",
+            ("render_failed", title, str(job_id), json.dumps({"project_id": project_id, "error": error[:1200]})),
         )
