@@ -296,7 +296,7 @@ def _video_is_standard_short(video: dict[str, Any]) -> tuple[bool | None, str]:
         return None, "file_metadata_invalid"
 
     three_minute_start = os.getenv("YOUTUBE_SHORTS_THREE_MINUTE_START_DATE", "2024-10-15").strip()
-    if not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", three_minute_start):
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", three_minute_start):
         three_minute_start = "2024-10-15"
     maximum_duration = 60 if published_date < three_minute_start else 180
     is_square_or_vertical = width <= height
