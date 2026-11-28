@@ -257,7 +257,7 @@ _SHORTS_CACHE_TTL_SECONDS = 1800
 
 def _parse_youtube_duration(value: str) -> float | None:
     match = re.fullmatch(
-        r"P(?:(?P<days>\\d+(?:\\.\\d+)?)D)?T(?:(?P<hours>\\d+(?:\\.\\d+)?)H)?(?:(?P<minutes>\\d+(?:\\.\\d+)?)M)?(?:(?P<seconds>\\d+(?:\\.\\d+)?)S)?",
+        r"P(?:(?P<days>\d+(?:\.\d+)?)D)?T(?:(?P<hours>\d+(?:\.\d+)?)H)?(?:(?P<minutes>\d+(?:\.\d+)?)M)?(?:(?P<seconds>\d+(?:\.\d+)?)S)?",
         value or "",
     )
     if not match:
