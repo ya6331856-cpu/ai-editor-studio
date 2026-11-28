@@ -4,7 +4,7 @@
 A private production workspace for one creator. It combines a personal YouTube channel dashboard with a local AI-assisted Shorts production pipeline. It is not a public SaaS product.
 
 ## Dashboard modules
-- **Overview:** linked channel metrics, Short counts tracked by this Studio, total channel views, subscribers and recent uploads.
+- **Overview:** linked channel metrics, metadata-based channel Shorts count, Shorts uploaded through this Studio, total channel views, subscribers and recent uploads.
 - **My Shorts:** Analytics top-Shorts report, latest channel videos and a manual upload control for finished videos.
 - **Analytics:** Shorts views, engaged views, likes, comments, shares, watch time and daily trends.
 - **AI Video Studio:** script, recurring character description, storyboard, local render queue and MP4 download.
