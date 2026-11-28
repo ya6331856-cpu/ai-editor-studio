@@ -1,4 +1,4 @@
-import json
+import asyncio
 
 from fastapi.testclient import TestClient
 
@@ -10,12 +10,12 @@ client = TestClient(app)
 
 def test_create_plan_saves_creator_project_and_activity(monkeypatch, tmp_path):
     monkeypatch.setenv("STUDIO_DB_PATH", str(tmp_path / "studio.sqlite3"))
-    result = create_plan(
+    result = asyncio.run(create_plan(
         ScriptPlanRequest(
             title="My first Short",
             script="A king had everything, but he wanted more. One day, he lost the only person who cared.",
         )
-    )
+    ))
 
     assert result["project_id"] > 0
     saved = projects()
