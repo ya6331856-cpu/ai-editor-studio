@@ -1,12 +1,458 @@
 'use client';
 
-import { useState } from 'react';
-import { Clapperboard, LayoutDashboard, Film, Users, Mic2, Youtube, Settings, Plus, Upload, Sparkles, Clock3, CheckCircle2, Play, FileText, WandSparkles, ArrowUpRight } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Activity, AlertCircle, ArrowUpRight, BarChart3, CheckCircle2, Clapperboard,
+  Clock3, ExternalLink, Eye, FileText, Film, History, LayoutDashboard,
+  ListVideo, MessageCircle, Play, Plus, RefreshCcw, Settings, Share2,
+  Sparkles, Upload, Users, Video, WandSparkles, Youtube
+} from 'lucide-react';
 
-const nav = [{label:'Overview',icon:LayoutDashboard},{label:'My projects',icon:Film},{label:'Characters',icon:Users},{label:'Voice studio',icon:Mic2},{label:'YouTube',icon:Youtube},{label:'Settings',icon:Settings}];
+const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '');
+const navItems = [
+  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'studio', label: 'AI Video Studio', icon: WandSparkles },
+  { id: 'shorts', label: 'My Shorts', icon: Film },
+  { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+  { id: 'activity', label: 'Activity history', icon: History },
+  { id: 'settings', label: 'Settings', icon: Settings },
+];
+
+type YouTubeStatus = {
+  configured: boolean;
+  connected: boolean;
+  message: string;
+};
+type DashboardData = {
+  channel: {
+    channel_id: string;
+    channel_title: string;
+    channel_thumbnail?: string;
+    subscriber_count: number;
+    subscriber_count_hidden: boolean;
+    channel_total_views: number;
+    channel_total_uploads: number;
+  };
+  shorts: {
+    lifetime: Record<string, number>;
+    recent: Record<string, number>;
+    recent_days: number;
+    daily: Array<{ date: string; views: number; engaged_views: number }>;
+    top_videos: Array<{
+      video_id: string;
+      title?: string;
+      thumbnail?: string;
+      youtube_url?: string;
+      published_at?: string;
+      analytics_views: number;
+      engaged_views: number;
+      likes?: number;
+      comments?: number;
+      shares?: number;
+      watch_time_minutes?: number;
+    }>;
+    shorts_in_top_report: number;
+    top_shorts_may_be_capped: boolean;
+    metric_note: string;
+  };
+  recent_uploads: Array<{
+    video_id: string;
+    title: string;
+    thumbnail?: string;
+    published_at?: string;
+    views: number;
+    likes: number;
+    comments: number;
+    youtube_url: string;
+  }>;
+  personal_studio: {
+    projects_created: number;
+    shorts_uploaded_via_studio: number;
+  };
+};
+type Project = {
+  id: number;
+  title: string;
+  status: string;
+  word_count: number;
+  estimated_seconds: number;
+  created_at: string;
+};
+type ActivityEvent = {
+  id: number;
+  event_type: string;
+  title: string;
+  reference_id?: string;
+  created_at: string;
+};
+type Capabilities = {
+  ffmpeg: { available: boolean; path?: string | null };
+  local_language_model: { configured: boolean; model?: string | null };
+  image_workflow: { configured: boolean; endpoint_configured: boolean };
+  paid_ai_services_enabled: boolean;
+};
+
+const fmt = (value?: number | null) => new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(Number(value || 0));
+const dateLabel = (value?: string) => value ? new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Date unavailable';
+
 export default function Home() {
- const [script,setScript]=useState(''); const [title,setTitle]=useState(''); const [format,setFormat]=useState('Storytelling'); const [notice,setNotice]=useState(''); const [loading,setLoading]=useState(false); const [plan,setPlan]=useState<any>(null); const [characterName,setCharacterName]=useState(''); const [characterAppearance,setCharacterAppearance]=useState(''); const [characterClothing,setCharacterClothing]=useState(''); const [characterIdentifiers,setCharacterIdentifiers]=useState('');
- const words=script.trim()?script.trim().split(/\\s+/).length:0;
- async function submit(){ if(!title.trim()||!script.trim()){setNotice('Add a project title and paste your script first.');return;} if(script.trim().length<20){setNotice('Please add at least 20 characters to your script.');return;} setLoading(true); setNotice(''); setPlan(null); try { const base=(process.env.NEXT_PUBLIC_API_BASE_URL||'http://localhost:8000').replace(/\/$/,''); const response=await fetch(`${base}/api/projects/plan`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,script,style:format.toLowerCase(),aspect_ratio:'9:16',characters:characterName.trim()?[{name:characterName.trim(),appearance:characterAppearance,clothing:characterClothing,identifiers:characterIdentifiers}]:[]})}); const data=await response.json(); if(!response.ok) throw new Error(data.detail?.[0]?.msg||data.detail||'Could not build the production plan.'); setPlan(data); setNotice('Shorts storyboard created successfully. AI visuals and video rendering are not connected yet.'); } catch(error) { setNotice(error instanceof Error?error.message:'Unable to reach the backend. Check API URL and try again.'); } finally { setLoading(false); } }
- return <main className="shell"><aside className="sidebar"><div className="brand"><div className="brand-icon"><Clapperboard size={21}/></div><div><b>FRAMEFORGE</b><small>AI VIDEO STUDIO</small></div></div><div className="workspace"><span className="avatar">Y</span><div><b>My workspace</b><small>Personal studio</small></div><span className="chevron">⌄</span></div><p className="nav-label">WORKSPACE</p><nav>{nav.map((item,i)=><button key={item.label} className={'nav-item '+(i===0?'active':'')} onClick={()=>setNotice(item.label+' module will be enabled in the next build step.')}><item.icon size={17}/><span>{item.label}</span>{item.label==='My projects'&&<em>0</em>}</button>)}</nav><div className="sidebar-bottom"><div className="usage"><div className="usage-head"><span>Monthly usage</span><b>0 / 60 min</b></div><div className="progress"><i/></div><small>Free local prototype · no paid APIs connected</small></div><div className="profile"><span className="avatar">Y</span><div><b>Yasir</b><small>Studio owner</small></div><Settings size={16}/></div></div></aside><section className="main"><header className="topbar"><div className="crumb">Workspace <span>/</span> Overview</div><div className="top-actions"><span className="status"><i/> System ready</span><button className="help" onClick={()=>setNotice('Help center is coming soon.')}>Help center ↗</button></div></header><div className="content"><div className="welcome"><div><div className="eyebrow"><Sparkles size={14}/> YOUR CREATIVE WORKFLOW, AUTOMATED</div><h1>Make your next big video.</h1><p>Start with a script. Your AI production pipeline takes it from story to screen.</p></div><button className="new-btn" onClick={()=>document.getElementById('create')?.scrollIntoView({behavior:'smooth'})}><Plus size={17}/> New video</button></div><div className="stats"><div className="stat-card"><span>PROJECTS CREATED</span><b>0</b><small><FileText size={13}/> Your workspace is ready</small></div><div className="stat-card"><span>RENDER TIME</span><b>0 <i>min</i></b><small><Clock3 size={13}/> No jobs running</small></div><div className="stat-card"><span>PUBLISHED VIDEOS</span><b>0</b><small><Youtube size={13}/> Connect YouTube later</small></div></div><div className="section-heading"><div><h2>Create a YouTube Short</h2><p>Paste your script and build a vertical 9:16 YouTube Short storyboard.</p></div><span className="step-pill">STEP 01 <b>·</b> SCRIPT INPUT</span></div><div className="create-grid" id="create"><div className="form-card"><label>PROJECT TITLE</label><input value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. The Rise and Fall of an Empire"/><div className="field-row"><div><label>VIDEO STYLE</label><select value={format} onChange={e=>setFormat(e.target.value)}><option>Documentary</option><option>Storytelling</option><option>Educational</option><option>Entertainment</option><option>Explainer</option></select></div><div><label>VIDEO FORMAT</label><div className="format-box"><Film size={16}/> YouTube Short · 9:16</div></div></div><div className="character-editor"><div className="character-editor-head"><div><b>Character consistency</b><small>Add your main character once. This description will be attached to every scene prompt.</small></div><span>OPTIONAL</span></div><label>CHARACTER NAME</label><input value={characterName} onChange={e=>setCharacterName(e.target.value)} placeholder="e.g. KAAL"/><label>FACE & APPEARANCE</label><textarea className="character-field" value={characterAppearance} onChange={e=>setCharacterAppearance(e.target.value)} placeholder="Age, face shape, skin tone, hairstyle, height and build..."/><label>PERMANENT CLOTHING</label><input value={characterClothing} onChange={e=>setCharacterClothing(e.target.value)} placeholder="e.g. Black royal coat with gold trim"/><label>UNIQUE IDENTIFIERS</label><input value={characterIdentifiers} onChange={e=>setCharacterIdentifiers(e.target.value)} placeholder="e.g. Scar over left eyebrow, silver ring"/><p className="character-hint">Text-based character lock only for now. Image-level consistency needs a generation provider with reference-image support.</p></div><label>YOUR COMPLETE SCRIPT</label><textarea value={script} onChange={e=>setScript(e.target.value)} placeholder="Paste your full video script here. The AI director will break it into scenes, dialogue, visuals and production instructions..."/><div className="script-foot"><span>{words.toLocaleString()} words</span><span>Target: 30–60 seconds · vertical 9:16</span></div><button className="generate-btn" onClick={submit} disabled={loading}><WandSparkles size={17}/> {loading?'Building scene plan...':'Build production plan'} <ArrowUpRight size={16}/></button>{notice&&<p className="notice">{notice}</p>}{plan&&<div className="plan-results"><h3>Draft scene plan · {plan.scenes.length} scenes</h3><p>{plan.word_count} words · {plan.scenes.length} scenes · approx. {plan.total_estimated_duration_seconds || 0} sec · {plan.style} · {plan.aspect_ratio}</p><p>{plan.message}</p>{plan.scenes.map((scene:any)=><article className="scene-result" key={scene.scene_number}><b>Scene {scene.scene_number} · {scene.estimated_duration_seconds || 0}s</b><span>{scene.source_text}</span><small>CAMERA · {scene.camera_direction}</small><small>VISUAL PROMPT · {scene.visual_prompt}</small><small>TRANSITION · {scene.transition}</small>{scene.character_reference&&<small>CHARACTER LOCK · {scene.character_reference}</small>}</article>)}</div>}</div><div className="side-card"><div className="side-title"><Sparkles size={17}/><b>Production pipeline</b></div><p>Your script will move through these automated stages.</p><div className="pipeline"><div className="pipe-item"><span className="pipe-icon"><FileText size={16}/></span><div><b>AI Director</b><small>Short scenes, vertical shots & visual prompts</small></div><span className="pending">NEXT</span></div><div className="pipe-item"><span className="pipe-icon"><Users size={16}/></span><div><b>Character & voice</b><small>Consistent look and narration</small></div></div><div className="pipe-item"><span className="pipe-icon"><Play size={16}/></span><div><b>Visual generation</b><small>Vertical clips, images & motion</small></div></div><div className="pipe-item"><span className="pipe-icon"><Film size={16}/></span><div><b>Auto editing</b><small>Captions, voice, music & audio mix</small></div></div><div className="pipe-item"><span className="pipe-icon"><Youtube size={16}/></span><div><b>YouTube publishing</b><small>Metadata, thumbnail & upload</small></div></div></div><div className="pipeline-note"><CheckCircle2 size={15}/> Publishing will require your connected YouTube account and configured upload permission.</div></div></div><div className="bottom-note"><span><Upload size={14}/> Your scripts stay in your workspace.</span><span>FRAMEFORGE STUDIO <b>·</b> EARLY ACCESS</span></div></div></section></main>
+  const [activePage, setActivePage] = useState('overview');
+  const [youtubeStatus, setYoutubeStatus] = useState<YouTubeStatus | null>(null);
+  const [dashboard, setDashboard] = useState<DashboardData | null>(null);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [events, setEvents] = useState<ActivityEvent[]>([]);
+  const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
+  const [pageLoading, setPageLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [connectLoading, setConnectLoading] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const [title, setTitle] = useState('');
+  const [script, setScript] = useState('');
+  const [style, setStyle] = useState('Storytelling');
+  const [characterName, setCharacterName] = useState('');
+  const [characterAppearance, setCharacterAppearance] = useState('');
+  const [characterClothing, setCharacterClothing] = useState('');
+  const [characterIdentifiers, setCharacterIdentifiers] = useState('');
+  const [planning, setPlanning] = useState(false);
+  const [plan, setPlan] = useState<any>(null);
+  const words = script.trim() ? script.trim().split(/\s+/).length : 0;
+
+  const loadStatus = useCallback(async () => {
+    const response = await fetch(`${API_BASE}/api/youtube/status`, { cache: 'no-store' });
+    if (!response.ok) throw new Error('Could not read YouTube connection status. Make sure the backend is running.');
+    const data = await response.json();
+    setYoutubeStatus(data);
+    return data as YouTubeStatus;
+  }, []);
+
+  const loadProjects = useCallback(async () => {
+    const response = await fetch(`${API_BASE}/api/projects`, { cache: 'no-store' });
+    if (response.ok) {
+      const data = await response.json();
+      setProjects(data.projects || []);
+    }
+  }, []);
+
+  const loadActivity = useCallback(async () => {
+    const response = await fetch(`${API_BASE}/api/activity`, { cache: 'no-store' });
+    if (response.ok) {
+      const data = await response.json();
+      setEvents(data.events || []);
+    }
+  }, []);
+
+  const loadCapabilities = useCallback(async () => {
+    const response = await fetch(`${API_BASE}/api/studio/capabilities`, { cache: 'no-store' });
+    if (response.ok) setCapabilities(await response.json());
+  }, []);
+
+  const loadDashboard = useCallback(async () => {
+    const response = await fetch(`${API_BASE}/api/youtube/dashboard?days=28`, { cache: 'no-store' });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || 'Unable to load YouTube analytics.');
+    setDashboard(data);
+  }, []);
+
+  const refreshAll = useCallback(async () => {
+    setRefreshing(true);
+    setError('');
+    try {
+      const status = await loadStatus();
+      await Promise.all([loadProjects(), loadActivity(), loadCapabilities()]);
+      if (status.connected) await loadDashboard();
+      else setDashboard(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not refresh creator data.');
+    } finally {
+      setRefreshing(false);
+      setPageLoading(false);
+    }
+  }, [loadStatus, loadProjects, loadActivity, loadCapabilities, loadDashboard]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('youtube') === 'connected') setNotice('YouTube channel connected. Your creator dashboard is ready to refresh.');
+    if (params.get('youtube') === 'denied') setError('YouTube connection was cancelled.');
+    refreshAll();
+  }, [refreshAll]);
+
+  async function connectYouTube() {
+    setConnectLoading(true);
+    setError('');
+    try {
+      const response = await fetch(`${API_BASE}/api/youtube/connect`, { cache: 'no-store' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || 'YouTube connection is not configured yet.');
+      window.location.href = data.authorization_url;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not start YouTube connection.');
+      setConnectLoading(false);
+    }
+  }
+
+  async function disconnectYouTube() {
+    if (!window.confirm('Remove this studio’s saved YouTube connection?')) return;
+    try {
+      const response = await fetch(`${API_BASE}/api/youtube/disconnect`, { method: 'POST' });
+      if (!response.ok) throw new Error('Could not remove the YouTube connection.');
+      setDashboard(null);
+      await loadStatus();
+      setNotice('YouTube connection removed from this studio.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Disconnect failed.');
+    }
+  }
+
+  async function createStoryboard() {
+    if (!title.trim() || script.trim().length < 20) {
+      setError('Add a project title and paste a script of at least 20 characters.');
+      return;
+    }
+    setPlanning(true);
+    setError('');
+    setNotice('');
+    setPlan(null);
+    try {
+      const response = await fetch(`${API_BASE}/api/projects/plan`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title,
+          script,
+          style: style.toLowerCase(),
+          aspect_ratio: '9:16',
+          characters: characterName.trim() ? [{
+            name: characterName.trim(),
+            appearance: characterAppearance || 'Appearance details to be completed',
+            clothing: characterClothing,
+            identifiers: characterIdentifiers,
+          }] : [],
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail?.[0]?.msg || data.detail || 'Could not create the storyboard.');
+      setPlan(data);
+      setNotice('Storyboard saved to your local Creator Studio activity. Actual AI media generation and MP4 rendering are the next build stage.');
+      await loadProjects();
+      await loadActivity();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to reach the studio backend.');
+    } finally {
+      setPlanning(false);
+    }
+  }
+
+  const activeLabel = navItems.find(item => item.id === activePage)?.label || 'Overview';
+  const dailyMax = useMemo(() => Math.max(1, ...(dashboard?.shorts.daily || []).map(item => item.views)), [dashboard]);
+
+  function MetricCard({ label, value, sub, icon: Icon }: { label: string; value: string; sub: string; icon: any }) {
+    return <div className="metric-card"><div className="metric-top"><span>{label}</span><i><Icon size={17}/></i></div><strong>{value}</strong><small>{sub}</small></div>;
+  }
+
+  function ChannelConnectCard() {
+    return <section className="panel channel-panel">
+      <div className="panel-heading"><div><span className="eyebrow">CHANNEL CONNECTION</span><h2>Your YouTube channel</h2></div><span className={youtubeStatus?.connected ? 'state-pill good' : 'state-pill'}>{youtubeStatus?.connected ? 'Connected' : 'Not connected'}</span></div>
+      {youtubeStatus?.connected && dashboard ? <div className="channel-summary">
+        {dashboard.channel.channel_thumbnail ? <img className="channel-avatar" src={dashboard.channel.channel_thumbnail} alt="YouTube channel"/> : <div className="channel-avatar fallback">Y</div>}
+        <div className="channel-name"><b>{dashboard.channel.channel_title}</b><small>{fmt(dashboard.channel.channel_total_uploads)} total channel uploads</small></div>
+        <a className="text-link" href={`https://www.youtube.com/channel/${dashboard.channel.channel_id}`} target="_blank" rel="noreferrer">Open channel <ExternalLink size={13}/></a>
+      </div> : <div className="connect-empty">
+        <div className="youtube-mark"><Youtube size={25}/></div>
+        <div><b>Connect your channel to see real data</b><p>Views, subscribers, Shorts performance and recent uploads will appear here after you approve Google access.</p></div>
+        <button className="primary-btn" onClick={connectYouTube} disabled={connectLoading}>{connectLoading ? 'Opening Google…' : 'Connect YouTube'} <ArrowUpRight size={15}/></button>
+      </div>}
+      {youtubeStatus && !youtubeStatus.configured && <p className="setup-note"><AlertCircle size={14}/>{youtubeStatus.message} Add Google OAuth settings to the backend first.</p>}
+      {youtubeStatus?.connected && <div className="channel-footer"><span><CheckCircle2 size={14}/> Secure OAuth connection</span><button className="text-button" onClick={disconnectYouTube}>Disconnect</button></div>}
+    </section>;
+  }
+
+  function RecentUploads() {
+    const uploads = dashboard?.recent_uploads || [];
+    return <section className="panel">
+      <div className="panel-heading"><div><span className="eyebrow">CHANNEL CONTENT</span><h2>Latest uploads</h2></div><button className="text-button" onClick={() => setActivePage('shorts')}>View all <ArrowUpRight size={13}/></button></div>
+      {uploads.length ? <div className="upload-list">{uploads.slice(0, 5).map(video => <div className="upload-row" key={video.video_id}>
+        {video.thumbnail ? <img src={video.thumbnail} alt="" /> : <div className="video-placeholder"><Play size={17}/></div>}
+        <div className="upload-title"><b>{video.title}</b><small>{dateLabel(video.published_at)}</small></div>
+        <div className="upload-views"><b>{fmt(video.views)}</b><small>views</small></div>
+        <a href={video.youtube_url} target="_blank" rel="noreferrer" aria-label="Open video"><ExternalLink size={15}/></a>
+      </div>)}</div> : <div className="empty-inline"><ListVideo size={22}/><span>{youtubeStatus?.connected ? 'No recent uploads were returned.' : 'Connect YouTube to list your latest uploads.'}</span></div>}
+    </section>;
+  }
+
+  function OverviewPage() {
+    const d = dashboard;
+    return <>
+      <div className="welcome-row"><div><span className="eyebrow"><Sparkles size={13}/> YOUR PERSONAL CREATOR WORKSPACE</span><h1>Welcome back, Yasir.</h1><p>Your YouTube performance and AI video production, together in one place.</p></div><button className="primary-btn" onClick={() => setActivePage('studio')}><Plus size={16}/> Create a Short</button></div>
+      <div className="metric-grid">
+        <MetricCard label="SHORTS UPLOADED VIA STUDIO" value={fmt(d?.personal_studio.shorts_uploaded_via_studio)} sub="Tracked uploads from this platform" icon={Upload}/>
+        <MetricCard label="CHANNEL TOTAL VIEWS" value={d ? fmt(d.channel.channel_total_views) : '—'} sub="All channel content" icon={Eye}/>
+        <MetricCard label="SUBSCRIBERS" value={d ? (d.channel.subscriber_count_hidden ? 'Hidden' : fmt(d.channel.subscriber_count)) : '—'} sub="Current channel count" icon={Users}/>
+        <MetricCard label="SHORTS VIEWS · ALL TIME" value={d ? fmt(d.shorts.lifetime.views) : '—'} sub="YouTube Analytics · Shorts" icon={Play}/>
+        <MetricCard label="SHORTS ENGAGED VIEWS" value={d ? fmt(d.shorts.lifetime.engagedViews) : '—'} sub="Viewers watched past first frame" icon={Activity}/>
+      </div>
+      {!youtubeStatus?.connected && <ChannelConnectCard/>}
+      {youtubeStatus?.connected && !d && <section className="panel"><div className="empty-inline"><RefreshCcw size={18}/> Channel connected. Refresh to load YouTube analytics.</div><button className="secondary-btn" onClick={refreshAll}>Refresh data</button></section>}
+      {d && <div className="overview-grid">
+        <div className="overview-main">
+          <section className="panel trend-panel">
+            <div className="panel-heading"><div><span className="eyebrow">SHORTS PERFORMANCE</span><h2>Views over the last 28 days</h2></div><span className="subtle-label">YouTube Analytics</span></div>
+            <div className="trend-summary"><strong>{fmt(d.shorts.recent.views)}</strong><span>Shorts views</span><strong>{fmt(d.shorts.recent.engagedViews)}</strong><span>Engaged views</span></div>
+            <div className="bar-chart">{d.shorts.daily.slice(-28).map((day, index) => <div className="bar-slot" key={day.date + index} title={`${day.date}: ${fmt(day.views)} views`}><i style={{ height: `${Math.max(4, (day.views / dailyMax) * 100)}%` }}/><small>{index % 4 === 0 ? day.date?.slice(5) : ''}</small></div>)}</div>
+            <p className="metric-note">{d.shorts.metric_note}</p>
+          </section>
+          <RecentUploads/>
+        </div>
+        <div className="overview-side">
+          <ChannelConnectCard/>
+          <section className="panel quick-panel"><div className="panel-heading"><div><span className="eyebrow">YOUR WORKSPACE</span><h2>Studio activity</h2></div></div>
+            <div className="quick-stat"><span>Projects created</span><b>{fmt(d.personal_studio.projects_created)}</b></div>
+            <div className="quick-stat"><span>Shorts published from studio</span><b>{fmt(d.personal_studio.shorts_uploaded_via_studio)}</b></div>
+            <div className="quick-stat"><span>Total channel uploads</span><b>{fmt(d.channel.channel_total_uploads)}</b></div>
+            <button className="secondary-btn full" onClick={() => setActivePage('activity')}>Open activity history</button>
+          </section>
+        </div>
+      </div>}
+      <div className="bottom-grid">
+        <section className="panel"><div className="panel-heading"><div><span className="eyebrow">RECENT WORK</span><h2>My AI projects</h2></div><button className="text-button" onClick={() => setActivePage('activity')}>Activity <ArrowUpRight size={13}/></button></div>
+          {projects.length ? projects.slice(0, 4).map(project => <div className="project-row" key={project.id}><span className="project-icon"><FileText size={17}/></span><div><b>{project.title}</b><small>{project.word_count} words · {project.estimated_seconds}s storyboard · {dateLabel(project.created_at)}</small></div><span className="state-pill">Storyboard</span></div>) : <div className="empty-inline"><FileText size={20}/>Your saved scripts and storyboards will appear here.</div>}
+        </section>
+        <section className="panel"><div className="panel-heading"><div><span className="eyebrow">CREATION PIPELINE</span><h2>AI production readiness</h2></div></div>
+          <CapabilityLine label="Local video rendering (FFmpeg)" ready={!!capabilities?.ffmpeg.available}/>
+          <CapabilityLine label="Local script AI (Ollama)" ready={!!capabilities?.local_language_model.configured}/>
+          <CapabilityLine label="Local visual workflow" ready={!!capabilities?.image_workflow.configured}/>
+          <p className="metric-note">No paid AI provider is enabled. The current storyboard is a rule-based draft, not a finished video.</p>
+        </section>
+      </div>
+    </>;
+  }
+
+  function CapabilityLine({ label, ready }: { label: string; ready: boolean }) {
+    return <div className="capability-line"><span>{label}</span><b className={ready ? 'ready-text' : 'pending-text'}>{ready ? 'Detected' : 'Not configured'}</b></div>;
+  }
+
+  function StudioPage() {
+    return <div className="page-stack">
+      <div className="page-intro"><span className="eyebrow"><WandSparkles size={13}/> AI VIDEO PRODUCTION</span><h1>Create a YouTube Short</h1><p>Give your AI director a script and character reference. It will prepare a vertical scene-by-scene production plan.</p></div>
+      <div className="studio-layout">
+        <section className="panel form-panel">
+          <div className="panel-heading"><div><span className="eyebrow">STEP 01 · SCRIPT INPUT</span><h2>Your next Short</h2></div><span className="state-pill good">9:16 Vertical</span></div>
+          <label>PROJECT TITLE</label><input value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. KAAL — The Price of Greed"/>
+          <div className="field-grid"><div><label>VIDEO STYLE</label><select value={style} onChange={e => setStyle(e.target.value)}><option>Storytelling</option><option>Entertainment</option><option>Documentary</option><option>Educational</option><option>Explainer</option></select></div><div><label>OUTPUT FORMAT</label><div className="format-box"><Film size={16}/> YouTube Short · 9:16</div></div></div>
+          <div className="character-box"><div className="panel-heading"><div><h3>Recurring character</h3><p>Use the same character description across all scene prompts.</p></div><Users size={17}/></div>
+            <label>CHARACTER NAME</label><input value={characterName} onChange={e => setCharacterName(e.target.value)} placeholder="e.g. KAAL"/>
+            <label>FACE & APPEARANCE</label><textarea className="small-textarea" value={characterAppearance} onChange={e => setCharacterAppearance(e.target.value)} placeholder="Face, hairstyle, age appearance, body build..."/>
+            <label>PERMANENT CLOTHING</label><input value={characterClothing} onChange={e => setCharacterClothing(e.target.value)} placeholder="Black royal coat with gold trim"/>
+            <label>UNIQUE IDENTIFIERS</label><input value={characterIdentifiers} onChange={e => setCharacterIdentifiers(e.target.value)} placeholder="Scar over left eyebrow, silver ring"/>
+          </div>
+          <label>COMPLETE SCRIPT</label><textarea className="script-input" value={script} onChange={e => setScript(e.target.value)} placeholder="Paste your full YouTube Shorts script here..."/>
+          <div className="script-meta"><span>{fmt(words)} words</span><span>Suggested duration: 30–60 seconds</span></div>
+          <button className="primary-btn wide" disabled={planning} onClick={createStoryboard}><WandSparkles size={16}/>{planning ? 'Building storyboard…' : 'Save script & build storyboard'}<ArrowUpRight size={15}/></button>
+          {error && <div className="inline-error"><AlertCircle size={15}/>{error}</div>}
+          {notice && <div className="inline-success"><CheckCircle2 size={15}/>{notice}</div>}
+        </section>
+        <aside className="panel pipeline-panel"><span className="eyebrow">AUTOMATION PIPELINE</span><h2>From script to screen</h2>
+          <PipelineStep number="01" title="Script director" detail="Split story into scenes and visual instructions" active/>
+          <PipelineStep number="02" title="Character reference" detail="Preserve recurring character appearance"/>
+          <PipelineStep number="03" title="AI visuals & motion" detail="Create scene images or video clips"/>
+          <PipelineStep number="04" title="Voice & sound" detail="Narration, music and sound effects"/>
+          <PipelineStep number="05" title="Auto edit & render" detail="Captions, transitions and vertical MP4"/>
+          <PipelineStep number="06" title="YouTube upload" detail="Metadata, privacy and publishing"/>
+          <div className="pipeline-warning"><AlertCircle size={15}/> Steps 03–06 are not connected yet. This build creates and saves the storyboard only; no finished MP4 is claimed.</div>
+        </aside>
+      </div>
+      {plan && <section className="panel storyboard-panel"><div className="panel-heading"><div><span className="eyebrow">SAVED PROJECT #{plan.project_id}</span><h2>{plan.project_title} · {plan.scenes.length} scenes</h2></div><span className="state-pill">{plan.total_estimated_duration_seconds}s estimated</span></div><p className="metric-note">{plan.message}</p>
+        {plan.shorts_duration_check !== 'within_60_seconds' && <div className="inline-error"><AlertCircle size={15}/>This storyboard is estimated above 60 seconds. Shorten or split the script into multiple Shorts.</div>}
+        <div className="scene-grid">{plan.scenes.map((scene: any) => <article className="scene-card" key={scene.scene_number}><div className="scene-top"><b>SCENE {String(scene.scene_number).padStart(2, '0')}</b><span>{scene.estimated_duration_seconds}s</span></div><p>{scene.source_text}</p><small>CAMERA</small><span>{scene.camera_direction}</span><small>VISUAL PROMPT</small><span>{scene.visual_prompt}</span><small>VOICE / CAPTION</small><span>{scene.caption_text}</span></article>)}</div>
+      </section>}
+    </div>;
+  }
+
+  function ShortsPage() {
+    const shorts = dashboard?.shorts.top_videos || [];
+    return <div className="page-stack"><div className="page-intro"><span className="eyebrow"><Film size={13}/> PUBLISHED CONTENT</span><h1>My Shorts</h1><p>Short-form videos identified in YouTube Analytics, plus Shorts published directly through this studio.</p></div>
+      <div className="metric-grid two">
+        <MetricCard label="UPLOADED VIA THIS STUDIO" value={fmt(dashboard?.personal_studio.shorts_uploaded_via_studio)} sub="Exact local upload history" icon={Upload}/>
+        <MetricCard label="SHORTS IN YOUTUBE TOP REPORT" value={fmt(dashboard?.shorts.shorts_in_top_report)} sub="Analytics report returns up to 200 top videos" icon={ListVideo}/>
+      </div>
+      {!youtubeStatus?.connected ? <ChannelConnectCard/> : <section className="panel"><div className="panel-heading"><div><span className="eyebrow">YOUR CONTENT</span><h2>Top Shorts by performance</h2></div></div>
+        {shorts.length ? <div className="shorts-grid">{shorts.map(video => <article className="short-card" key={video.video_id}>{video.thumbnail ? <img src={video.thumbnail} alt=""/> : <div className="video-placeholder"><Play size={24}/></div>}<div className="short-card-body"><b>{video.title || video.video_id}</b><div className="short-metrics"><span><Eye size={13}/>{fmt(video.analytics_views)}</span><span><Activity size={13}/>{fmt(video.engaged_views)}</span><span><MessageCircle size={13}/>{fmt(video.analytics_comments || 0)}</span><span><Share2 size={13}/>{fmt(video.shares || 0)}</span></div><a className="text-link" href={video.youtube_url} target="_blank" rel="noreferrer">Open Short <ExternalLink size={13}/></a></div></article>)}</div> : <div className="empty-inline"><ListVideo size={22}/>No Shorts rows returned by YouTube Analytics for this channel yet.</div>}
+        {dashboard?.shorts.top_shorts_may_be_capped && <p className="metric-note">YouTube Analytics returned the maximum 200 top videos. This list may not include every Short on the channel.</p>}
+      </section>}
+      <RecentUploads/>
+    </div>;
+  }
+
+  function AnalyticsPage() {
+    const d = dashboard;
+    return <div className="page-stack"><div className="page-intro"><span className="eyebrow"><BarChart3 size={13}/> CHANNEL INSIGHTS</span><h1>YouTube Analytics</h1><p>Performance metrics from your connected channel, with Shorts separated from other content.</p></div>
+      {!youtubeStatus?.connected ? <ChannelConnectCard/> : d ? <>
+        <div className="metric-grid">
+          <MetricCard label="SHORTS VIEWS · LIFETIME" value={fmt(d.shorts.lifetime.views)} sub="Starts and replays" icon={Eye}/>
+          <MetricCard label="ENGAGED VIEWS · LIFETIME" value={fmt(d.shorts.lifetime.engagedViews)} sub="Views past first frame" icon={Activity}/>
+          <MetricCard label="SHORTS VIEWS · 28 DAYS" value={fmt(d.shorts.recent.views)} sub="Recent period" icon={Play}/>
+          <MetricCard label="LIKES · 28 DAYS" value={fmt(d.shorts.recent.likes)} sub="Shorts content only" icon={CheckCircle2}/>
+          <MetricCard label="COMMENTS · 28 DAYS" value={fmt(d.shorts.recent.comments)} sub="Shorts content only" icon={MessageCircle}/>
+        </div>
+        <section className="panel trend-panel"><div className="panel-heading"><div><span className="eyebrow">DAILY SHORTS VIEWS</span><h2>Last 28 days</h2></div><span className="state-pill good">Live API data</span></div>
+          <div className="bar-chart large">{d.shorts.daily.slice(-28).map((day, index) => <div className="bar-slot" key={day.date + index} title={`${day.date}: ${fmt(day.views)} views`}><i style={{ height: `${Math.max(3, (day.views / dailyMax) * 100)}%` }}/><small>{index % 3 === 0 ? day.date?.slice(5) : ''}</small></div>)}</div>
+          <p className="metric-note">{d.shorts.metric_note}</p>
+        </section>
+      </> : <div className="panel empty-inline"><RefreshCcw size={18}/>Refresh the dashboard to load Analytics.</div>}
+    </div>;
+  }
+
+  function ActivityPage() {
+    return <div className="page-stack"><div className="page-intro"><span className="eyebrow"><History size={13}/> CREATOR LOG</span><h1>Activity history</h1><p>Your saved scripts, storyboards and uploads made through this personal studio.</p></div>
+      <section className="panel activity-panel">{events.length ? events.map(event => <div className="activity-row" key={event.id}><span className="activity-icon">{event.event_type === 'youtube_short_uploaded' ? <Youtube size={17}/> : <FileText size={17}/>}</span><div><b>{event.title}</b><small>{event.event_type === 'youtube_short_uploaded' ? 'Short uploaded to YouTube' : 'Script and storyboard saved'} · {dateLabel(event.created_at)}</small></div>{event.reference_id && <span className="event-ref">#{event.reference_id}</span>}</div>) : <div className="empty-inline"><History size={22}/>Activity will appear here after you create a storyboard or upload a Short.</div>}</section>
+      <section className="panel"><div className="panel-heading"><div><span className="eyebrow">SAVED PROJECTS</span><h2>My scripts & storyboards</h2></div></div>{projects.length ? projects.map(project => <div className="project-row" key={project.id}><span className="project-icon"><FileText size={17}/></span><div><b>{project.title}</b><small>{project.word_count} words · {project.estimated_seconds}s storyboard · {dateLabel(project.created_at)}</small></div><span className="state-pill">{project.status}</span></div>) : <div className="empty-inline">No saved projects yet.</div>}</section>
+    </div>;
+  }
+
+  function SettingsPage() {
+    return <div className="page-stack"><div className="page-intro"><span className="eyebrow"><Settings size={13}/> PERSONAL CONFIGURATION</span><h1>Settings</h1><p>Control your creator account connection and local AI tools.</p></div>
+      <ChannelConnectCard/>
+      <section className="panel settings-panel"><div className="panel-heading"><div><span className="eyebrow">LOCAL PRODUCTION</span><h2>AI tools detected by the backend</h2></div></div>
+        <CapabilityLine label="FFmpeg video rendering" ready={!!capabilities?.ffmpeg.available}/>
+        <CapabilityLine label="Ollama local language model" ready={!!capabilities?.local_language_model.configured}/>
+        <CapabilityLine label="ComfyUI image workflow" ready={!!capabilities?.image_workflow.configured}/>
+        <div className="privacy-note"><CheckCircle2 size={16}/><div><b>No paid AI provider is enabled.</b><p>Google OAuth is used only for your YouTube account. AI generation providers will remain off until you explicitly choose and approve them.</p></div></div>
+      </section>
+      <section className="panel"><div className="panel-heading"><div><span className="eyebrow">CONNECTION RULES</span><h2>Data and privacy</h2></div></div><p className="setting-copy">YouTube tokens are encrypted on the backend using your private encryption key. The local project database stores your scripts and activity on the backend host. Keep this backend private; a public deployment needs user authentication and persistent private storage before you put personal scripts or tokens there.</p></section>
+    </div>;
+  }
+
+  if (pageLoading) return <main className="loading-screen"><div className="brand-icon"><Clapperboard size={22}/></div><b>Loading your Creator Studio…</b></main>;
+
+  return <main className="app-shell">
+    <aside className="sidebar">
+      <div className="brand"><div className="brand-icon"><Clapperboard size={21}/></div><div><b>FRAMEFORGE</b><small>CREATOR STUDIO</small></div></div>
+      <div className="workspace-card"><span className="avatar">Y</span><div><b>Yasir's workspace</b><small>Personal YouTube studio</small></div></div>
+      <span className="nav-caption">CREATOR WORKSPACE</span>
+      <nav className="side-nav">{navItems.map(item => <button key={item.id} className={activePage === item.id ? 'nav-item active' : 'nav-item'} onClick={() => { setActivePage(item.id); setError(''); }}><item.icon size={17}/><span>{item.label}</span>{item.id === 'shorts' && <em>{dashboard?.personal_studio.shorts_uploaded_via_studio || ''}</em>}</button>)}</nav>
+      <div className="sidebar-bottom"><div className="connection-card"><span className={youtubeStatus?.connected ? 'connection-dot on' : 'connection-dot'}/><div><b>{youtubeStatus?.connected ? 'YouTube connected' : 'YouTube not connected'}</b><small>{youtubeStatus?.connected ? 'Analytics available' : 'Connect to sync channel data'}</small></div></div><div className="profile-row"><span className="avatar">Y</span><div><b>Yasir</b><small>Studio owner</small></div><Settings size={15}/></div></div>
+    </aside>
+    <section className="main-area">
+      <header className="topbar"><div className="breadcrumb">Creator Studio <span>/</span> {activeLabel}</div><div className="top-actions"><span className="system-status"><i/> Private workspace</span><button className="icon-button" title="Refresh YouTube and activity data" onClick={refreshAll} disabled={refreshing}><RefreshCcw size={16} className={refreshing ? 'spin' : ''}/></button></div></header>
+      <div className="content-area">
+        {error && <div className="global-alert"><AlertCircle size={15}/>{error}<button onClick={() => setError('')}>Dismiss</button></div>}
+        {notice && activePage !== 'studio' && <div className="global-success"><CheckCircle2 size={15}/>{notice}<button onClick={() => setNotice('')}>Dismiss</button></div>}
+        {activePage === 'overview' && <OverviewPage/>}
+        {activePage === 'studio' && <StudioPage/>}
+        {activePage === 'shorts' && <ShortsPage/>}
+        {activePage === 'analytics' && <AnalyticsPage/>}
+        {activePage === 'activity' && <ActivityPage/>}
+        {activePage === 'settings' && <SettingsPage/>}
+        <footer className="footer-row"><span><ShieldIcon/> Your private creator workspace</span><span>FRAMEFORGE STUDIO <b>·</b> PERSONAL EDITION</span></footer>
+      </div>
+    </section>
+  </main>;
+}
+
+function PipelineStep({ number, title, detail, active = false }: { number: string; title: string; detail: string; active?: boolean }) {
+  return <div className={active ? 'pipeline-step active' : 'pipeline-step'}><span>{number}</span><div><b>{title}</b><small>{detail}</small></div><i>{active ? 'READY' : 'NEXT'}</i></div>;
+}
+
+function ShieldIcon() {
+  return <CheckCircle2 size={14}/>;
 }
