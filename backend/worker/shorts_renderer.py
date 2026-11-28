@@ -232,7 +232,7 @@ def render_shorts_job(job: dict[str, Any]) -> Path:
 
     total_estimated = int(storyboard.get("total_estimated_duration_seconds", 0))
     if total_estimated > 60:
-        raise RuntimeError("This storyboard is estimated above 60 seconds. Shorten the script or split it into multiple Shorts before rendering.")
+        raise RuntimeError("This storyboard is estimated above 180 seconds. Shorten the script or split it into multiple Shorts before rendering.")
 
     ffmpeg_cmd = _tool_command("FFMPEG_COMMAND", "ffmpeg")
     ffprobe_cmd = _tool_command("FFPROBE_COMMAND", "ffprobe")
@@ -289,7 +289,7 @@ def render_shorts_job(job: dict[str, Any]) -> Path:
 
     final_duration = sum(durations)
     if final_duration > 60:
-        raise RuntimeError(f"The generated narration is about {final_duration:.1f} seconds, above the 60-second Shorts target. Shorten the script and render again.")
+        raise RuntimeError(f"The generated narration is about {final_duration:.1f} seconds, above the 180-second Shorts target. Shorten the script and render again.")
 
     update_render_job(job_id, progress=63, current_step="Rendering scene clips in vertical 1080×1920 format")
     for index, (image_path, audio_path, duration) in enumerate(zip(image_paths, audio_paths, durations), start=1):
