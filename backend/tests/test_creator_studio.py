@@ -153,3 +153,26 @@ def test_local_ai_director_uses_ollama_response(monkeypatch, tmp_path):
     assert result["director_mode"] == "ollama_local_ai"
     assert result["scenes"][0]["status"] == "draft_local_ai"
     assert result["project_id"] > 0
+
+
+def test_owner_write_requires_studio_request_header(monkeypatch):
+    monkeypatch.setenv("STUDIO_ACCESS_PASSWORD", "correct-horse-battery-staple")
+    monkeypatch.setenv("STUDIO_SESSION_SECRET", "a-long-random-test-session-secret-123456")
+    monkeypatch.setenv("STUDIO_COOKIE_SECURE", "false")
+    monkeypatch.setenv("WEB_APP_URL", "http://localhost:3000")
+
+    login_response = client.post(
+        "/api/auth/login",
+        json={"password": "correct-horse-battery-staple"},
+    )
+    cookies = login_response.cookies
+
+    blocked = client.post("/api/auth/logout", cookies=cookies)
+    assert blocked.status_code == 403
+
+    allowed = client.post(
+        "/api/auth/logout",
+        cookies=cookies,
+        headers={"X-Studio-Request": "1"},
+    )
+    assert allowed.status_code == 200
