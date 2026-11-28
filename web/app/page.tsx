@@ -97,6 +97,10 @@ const dateLabel = (value?: string) => value ? new Date(value).toLocaleDateString
 
 export default function Home() {
   const [activePage, setActivePage] = useState('overview');
+  const [authState, setAuthState] = useState<{ password_required: boolean; authenticated: boolean } | null>(null);
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginBusy, setLoginBusy] = useState(false);
+  const [loginError, setLoginError] = useState('');
   const [youtubeStatus, setYoutubeStatus] = useState<YouTubeStatus | null>(null);
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -163,6 +167,14 @@ export default function Home() {
     setRefreshing(true);
     setError('');
     try {
+      const authResponse = await apiFetch('/api/auth/status', { cache: 'no-store' });
+      const auth = await authResponse.json();
+      setAuthState(auth);
+      if (auth.password_required && !auth.authenticated) {
+        setDashboard(null);
+        setPageLoading(false);
+        return;
+      }
       const status = await loadStatus();
       await Promise.all([loadProjects(), loadActivity(), loadCapabilities()]);
       if (status.connected) await loadDashboard();
@@ -181,6 +193,28 @@ export default function Home() {
     if (params.get('youtube') === 'denied') setError('YouTube connection was cancelled.');
     refreshAll();
   }, [refreshAll]);
+
+  async function loginToStudio(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setLoginBusy(true);
+    setLoginError('');
+    try {
+      const response = await apiFetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: loginPassword }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || 'Studio login failed.');
+      setLoginPassword('');
+      setAuthState(data);
+      await refreshAll();
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : 'Could not sign in.');
+    } finally {
+      setLoginBusy(false);
+    }
+  }
 
   async function connectYouTube() {
     setConnectLoading(true);
@@ -458,6 +492,18 @@ export default function Home() {
     </div>;
   }
 
+  async function logoutStudio() {
+    try {
+      await apiFetch('/api/auth/logout', { method: 'POST' });
+      setAuthState({ password_required: true, authenticated: false });
+      setDashboard(null);
+      setProjects([]);
+      setEvents([]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not sign out.');
+    }
+  }
+
   function SettingsPage() {
     return <div className="page-stack"><div className="page-intro"><span className="eyebrow"><Settings size={13}/> PERSONAL CONFIGURATION</span><h1>Settings</h1><p>Control your creator account connection and local AI tools.</p></div>
       <ChannelConnectCard/>
@@ -467,9 +513,25 @@ export default function Home() {
         <CapabilityLine label="ComfyUI image workflow" ready={!!capabilities?.image_workflow.configured}/>
         <div className="privacy-note"><CheckCircle2 size={16}/><div><b>No paid AI provider is enabled.</b><p>Google OAuth is used only for your YouTube account. AI generation providers will remain off until you explicitly choose and approve them.</p></div></div>
       </section>
-      <section className="panel"><div className="panel-heading"><div><span className="eyebrow">CONNECTION RULES</span><h2>Data and privacy</h2></div></div><p className="setting-copy">YouTube tokens are encrypted on the backend using your private encryption key. The local project database stores your scripts and activity on the backend host. Keep this backend private; a public deployment needs user authentication and persistent private storage before you put personal scripts or tokens there.</p></section>
+      <section className="panel"><div className="panel-heading"><div><span className="eyebrow">CONNECTION RULES</span><h2>Data and privacy</h2></div></div><p className="setting-copy">YouTube tokens are encrypted on the backend using your private encryption key. Your scripts and activity are stored in the local studio database. Set a strong STUDIO_ACCESS_PASSWORD and STUDIO_SESSION_SECRET before exposing the backend to the internet.</p><button className="secondary-btn" onClick={logoutStudio}>Sign out of Creator Studio</button></section>
     </div>;
   }
+
+  if (authState?.password_required && !authState.authenticated) return <main className="login-screen">
+    <section className="login-card">
+      <div className="brand-icon"><Clapperboard size={23}/></div>
+      <span className="eyebrow">PRIVATE CREATOR WORKSPACE</span>
+      <h1>Welcome back, Yasir.</h1>
+      <p>This personal studio is password-protected. Enter your private access password to continue.</p>
+      <form onSubmit={loginToStudio}>
+        <label>STUDIO PASSWORD</label>
+        <input type="password" value={loginPassword} onChange={event => setLoginPassword(event.target.value)} autoComplete="current-password" required placeholder="Enter your password"/>
+        {loginError && <div className="inline-error"><AlertCircle size={14}/>{loginError}</div>}
+        <button className="primary-btn wide" type="submit" disabled={loginBusy}>{loginBusy ? 'Signing in…' : 'Open my Creator Studio'} <ArrowUpRight size={15}/></button>
+      </form>
+      <small>Your YouTube credentials and creator activity stay on your private backend.</small>
+    </section>
+  </main>;
 
   if (pageLoading) return <main className="loading-screen"><div className="brand-icon"><Clapperboard size={22}/></div><b>Loading your Creator Studio…</b></main>;
 
