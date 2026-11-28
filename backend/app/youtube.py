@@ -22,7 +22,7 @@ from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaFileUpload
 
-from .storage import project_counts, record_youtube_upload
+from .storage import get_render_job, project_counts, record_youtube_upload, render_directory
 
 router = APIRouter(prefix="/api/youtube", tags=["YouTube"])
 SCOPES = [
@@ -583,15 +583,80 @@ def _validate_vertical_short_video(video_path: Path) -> dict[str, Any]:
     except (ValueError, KeyError, OSError, subprocess.TimeoutExpired, json.JSONDecodeError) as exc:
         raise HTTPException(status_code=422, detail="Could not validate the selected video. Export a standard vertical MP4 and try again.") from exc
 
+def _upload_video_path(
+    video_path: Path,
+    *,
+    title: str,
+    description: str,
+    tags: str,
+    privacy_status: str,
+    made_for_kids: str,
+) -> dict[str, Any]:
+    if privacy_status not in {"private", "unlisted", "public"}:
+        raise HTTPException(status_code=422, detail="Privacy must be private, unlisted, or public.")
+    if made_for_kids not in {"true", "false"}:
+        raise HTTPException(status_code=422, detail="Choose whether this video is made for kids.")
+    if not title.strip() or len(title.strip()) > 100:
+        raise HTTPException(status_code=422, detail="The video title must contain 1–100 characters.")
+    if len(description) > 5000:
+        raise HTTPException(status_code=422, detail="The description cannot exceed 5,000 characters.")
+    if not video_path.is_file() or video_path.stat().st_size <= 0:
+        raise HTTPException(status_code=400, detail="The selected video file is empty or missing.")
+    if video_path.stat().st_size > 512 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="This personal studio upload limit is 512 MB.")
+
+    video_info = _validate_vertical_short_video(video_path)
+    youtube, _ = _google_services()
+    tag_list = list(dict.fromkeys(item.strip() for item in re.split(r"[,;\n]", tags or "") if item.strip()))
+    if len(tag_list) > 30 or sum(len(item) for item in tag_list) + max(0, len(tag_list) - 1) > 500:
+        raise HTTPException(status_code=422, detail="Use at most 30 tags and keep their combined length under 500 characters.")
+    body = {
+        "snippet": {
+            "title": title.strip(),
+            "description": description,
+            "categoryId": "22",
+            **({"tags": tag_list} if tag_list else {}),
+        },
+        "status": {
+            "privacyStatus": privacy_status,
+            "selfDeclaredMadeForKids": made_for_kids == "true",
+        },
+    }
+    media = MediaFileUpload(
+        str(video_path),
+        mimetype="video/mp4",
+        chunksize=8 * 1024 * 1024,
+        resumable=True,
+    )
+    try:
+        result = youtube.videos().insert(part="snippet,status", body=body, media_body=media).execute()
+    except HttpError as exc:
+        raise HTTPException(status_code=502, detail="YouTube could not publish this video. Check channel upload permissions and API quota.") from exc
+    video_id = result.get("id")
+    if not video_id:
+        raise HTTPException(status_code=502, detail="YouTube did not return a video ID after upload.")
+    record_youtube_upload(video_id, title.strip(), privacy_status)
+    _short_count_cache.clear()
+    return {
+        "uploaded": True,
+        "video_id": video_id,
+        "title": title.strip(),
+        "privacy_status": privacy_status,
+        "video": video_info,
+        "youtube_url": f"https://www.youtube.com/shorts/{video_id}",
+        "message": "Video uploaded. YouTube may take some time to finish processing it.",
+    }
+
+
 @router.post("/upload")
 async def youtube_upload(
     file: UploadFile = File(...),
     title: str = Form(..., min_length=1, max_length=100),
     description: str = Form(default="", max_length=5000),
+    tags: str = Form(default="", max_length=1000),
     privacy_status: str = Form(default="private"),
+    made_for_kids: str = Form(default=""),
 ):
-    if privacy_status not in {"private", "unlisted", "public"}:
-        raise HTTPException(status_code=422, detail="Privacy must be private, unlisted, or public.")
     if file.content_type not in {"video/mp4", "video/quicktime", "video/webm"}:
         raise HTTPException(status_code=415, detail="Upload a supported video file (MP4, MOV, or WebM).")
 
@@ -613,38 +678,43 @@ async def youtube_upload(
 
         if total_bytes == 0:
             raise HTTPException(status_code=400, detail="The selected video file is empty.")
-
-        video_info = _validate_vertical_short_video(temporary_path)
-        youtube, _ = _google_services()
-        body = {
-            "snippet": {"title": title.strip(), "description": description, "categoryId": "22"},
-            "status": {"privacyStatus": privacy_status},
-        }
-        media = MediaFileUpload(
-            str(temporary_path),
-            mimetype=file.content_type,
-            chunksize=8 * 1024 * 1024,
-            resumable=True,
+        return _upload_video_path(
+            temporary_path,
+            title=title,
+            description=description,
+            tags=tags,
+            privacy_status=privacy_status,
+            made_for_kids=made_for_kids,
         )
-        try:
-            result = youtube.videos().insert(part="snippet,status", body=body, media_body=media).execute()
-        except HttpError as exc:
-            raise HTTPException(status_code=502, detail="YouTube could not publish this video. Check channel upload permissions and API quota.") from exc
-        video_id = result.get("id")
-        if not video_id:
-            raise HTTPException(status_code=502, detail="YouTube did not return a video ID after upload.")
-        record_youtube_upload(video_id, title.strip(), privacy_status)
-        _short_count_cache.clear()
-        return {
-            "uploaded": True,
-            "video_id": video_id,
-            "title": title.strip(),
-            "privacy_status": privacy_status,
-            "video": video_info,
-            "youtube_url": f"https://www.youtube.com/shorts/{video_id}",
-            "message": "Video uploaded. YouTube may take some time to finish processing it.",
-        }
     finally:
         if temporary_path:
             temporary_path.unlink(missing_ok=True)
         await file.close()
+
+
+@router.post("/upload-render/{job_id}")
+def youtube_upload_render(
+    job_id: int,
+    title: str = Form(..., min_length=1, max_length=100),
+    description: str = Form(default="", max_length=5000),
+    tags: str = Form(default="", max_length=1000),
+    privacy_status: str = Form(default="private"),
+    made_for_kids: str = Form(default=""),
+):
+    job = get_render_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Render job not found.")
+    if job.get("status") != "completed" or not job.get("output_path"):
+        raise HTTPException(status_code=409, detail="The rendered video is not ready yet.")
+    root = render_directory()
+    video_path = Path(job["output_path"]).resolve()
+    if root not in video_path.parents or not video_path.is_file():
+        raise HTTPException(status_code=404, detail="The rendered video file is missing or outside the private render folder.")
+    return _upload_video_path(
+        video_path,
+        title=title,
+        description=description,
+        tags=tags,
+        privacy_status=privacy_status,
+        made_for_kids=made_for_kids,
+    )
