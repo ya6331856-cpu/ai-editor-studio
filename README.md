@@ -1,27 +1,41 @@
-# Personal YouTube Shorts Studio
+# Personal YouTube Creator Studio
 
-A private, personal-use script-to-Shorts production studio. The goal is to turn one script into a vertical 9:16 YouTube Short with as much automation as practical.
+A private, personal-use workspace to manage your YouTube channel and create vertical Shorts from your scripts.
 
-## Repository layout
-- `web/` — private-use Next.js studio dashboard.
-- `backend/` — FastAPI storyboard and production-planning API.
-- `docs/VIDEO_AUTOMATION_ARCHITECTURE.md` — personal Shorts pipeline, safety controls, and milestones.
-- Existing Flutter starter files are retained temporarily on this migration branch until the web MVP is validated. They are not part of the web deployment.
+## What is in this build
+- **Creator dashboard UI:** Overview, AI Video Studio, My Shorts, Analytics, Activity History, and Settings.
+- **Private project history:** scripts/storyboards are stored in a local SQLite database on the backend host.
+- **YouTube connection foundation:** OAuth flow with channel-read, Analytics-read, and video-upload scopes.
+- **Creator analytics API:** channel totals, subscriber count, Shorts lifetime/period metrics, daily Shorts data, top Shorts report, and latest uploads after OAuth connection.
+- **Finished-video upload screen:** send an existing MP4/MOV/WebM to YouTube; default privacy is Private and Public upload requires a confirmation.
+- **Shorts storyboard:** script splitting, vertical 9:16 prompts, caption/voiceover text, character text-lock, and a 60-second estimate warning.
 
-## Current status
-The dashboard is configured for YouTube Shorts (9:16). The API creates a deterministic Shorts storyboard, splits scripts into short scene beats, prepares voice-over/caption text, and flags storyboards estimated above 60 seconds. Character descriptions are repeated in scene prompts as text-level consistency locks.
+## Important: what is not yet automated
+The current script workflow creates and saves a **rule-based storyboard**, not a finished video. It does not yet generate images/video clips, synthesize narration, create music, or render an MP4. The upload screen accepts an already-rendered video file. Local FFmpeg, Ollama, and ComfyUI are only detected as capabilities at this stage; they are not yet wired into the creation pipeline.
 
-This is still a planning prototype. Actual AI image/video generation, text-to-speech, FFmpeg MP4 rendering, private project persistence, and YouTube OAuth/upload are not connected yet. Do not mistake a storyboard preview for a rendered video.
+The YouTube analytics and upload routes are implemented but require the owner's Google OAuth setup and successful API authorization before real channel data can load. No fake channel metrics are displayed.
 
-## Run the web dashboard
+## Private-use security setup
+
+Before exposing the backend to the internet, set all of these in the backend environment:
+- `STUDIO_ACCESS_PASSWORD`: strong, unique password for this studio.
+- `STUDIO_SESSION_SECRET`: random secret with at least 32 characters.
+- `STUDIO_COOKIE_SECURE=true` when using HTTPS and cross-site frontend/backend domains.
+- `CORS_ORIGINS`: exact trusted frontend origin(s), never `*` when credentials are enabled.
+
+Copy `backend/.env.example` to `backend/.env`. Keep it private. Generate a Fernet key for `YOUTUBE_TOKEN_ENCRYPTION_KEY` using:
 ```bash
-cd web
-npm install
-npm run dev
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
-Open http://localhost:3000.
 
-## Run the backend
+In Google Cloud Console, create an OAuth 2.0 Web application client. Add the exact backend callback URL to its Authorized redirect URIs:
+`http://localhost:8000/api/youtube/oauth/callback` for local development, or the actual HTTPS API callback when hosted. Enable YouTube Data API v3 and YouTube Analytics API in that Google Cloud project. Add the client ID, secret, and redirect URI to the backend environment. The owner then chooses **Connect YouTube** and grants access.
+
+YouTube data scopes requested: read channel/video data, read YouTube Analytics, and upload videos. Uploads from the screen default to **Private**. No unattended public publishing is enabled.
+
+## Run locally
+
+Backend:
 ```bash
 cd backend
 python -m venv .venv
@@ -29,15 +43,18 @@ source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
-Open http://localhost:8000/docs.
 
-## Personal-use and budget rules
-- This is a personal creator tool, not a public SaaS or subscription product.
-- No paid AI API, hosting upgrade, or external subscription is enabled.
-- Prefer local/free tools where practical.
-- Never put provider secrets in the browser.
-- Before any paid generation, show an estimate and require the owner's approval.
-- YouTube upload requires the channel owner's OAuth authorization.
-- Keep publishing behind an explicit confirmation until the owner deliberately changes that setting.
+Frontend:
+```bash
+cd web
+npm install
+npm run dev
+```
 
-See `docs/VIDEO_AUTOMATION_ARCHITECTURE.md` for the phased implementation plan.
+Open `http://localhost:3000`. Set `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000` in `web/.env.local` if needed.
+
+## Cost policy
+This is not a public SaaS. No paid AI service, subscription, or hosting upgrade is enabled. Prefer local/free tools. Any future paid generation adapter must remain disabled until the owner explicitly approves its provider and spending limit.
+
+## Branch safety
+Development is on `video-automation-rebuild`. The existing Flutter starter is retained until the web creator workflow is validated. No merge to `main` or deployment is implied by these changes.
