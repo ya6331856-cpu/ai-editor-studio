@@ -1,0 +1,49 @@
+import json
+
+from fastapi.testclient import TestClient
+
+from app.main import app, create_plan, projects, activity, ScriptPlanRequest
+
+
+client = TestClient(app)
+
+
+def test_create_plan_saves_creator_project_and_activity(monkeypatch, tmp_path):
+    monkeypatch.setenv("STUDIO_DB_PATH", str(tmp_path / "studio.sqlite3"))
+    result = create_plan(
+        ScriptPlanRequest(
+            title="My first Short",
+            script="A king had everything, but he wanted more. One day, he lost the only person who cared.",
+        )
+    )
+
+    assert result["project_id"] > 0
+    saved = projects()
+    assert saved["count"] == 1
+    assert saved["projects"][0]["title"] == "My first Short"
+
+    history = activity()
+    assert history["events"][0]["event_type"] == "storyboard_created"
+    assert history["events"][0]["reference_id"] == str(result["project_id"])
+
+
+def test_youtube_status_is_explicit_when_oauth_is_not_configured(monkeypatch, tmp_path):
+    for key in ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URI", "YOUTUBE_TOKEN_ENCRYPTION_KEY"]:
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("YOUTUBE_TOKEN_FILE", str(tmp_path / "youtube-token.enc"))
+
+    response = client.get("/api/youtube/status")
+
+    assert response.status_code == 200
+    assert response.json()["configured"] is False
+    assert response.json()["connected"] is False
+
+
+def test_studio_capabilities_never_enable_paid_ai_by_default(monkeypatch):
+    monkeypatch.delenv("OLLAMA_MODEL", raising=False)
+    monkeypatch.delenv("COMFYUI_BASE_URL", raising=False)
+
+    response = client.get("/api/studio/capabilities")
+
+    assert response.status_code == 200
+    assert response.json()["paid_ai_services_enabled"] is False
