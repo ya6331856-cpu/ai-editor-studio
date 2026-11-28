@@ -30,7 +30,7 @@ def test_upload_validation_accepts_vertical_video_under_60_seconds(monkeypatch):
     "video_stream,duration,expected",
     [
         ({"codec_type": "video", "width": 1920, "height": 1080}, "30", "portrait"),
-        ({"codec_type": "video", "width": 1080, "height": 1920}, "61.2", "up to 60 seconds"),
+        ({"codec_type": "video", "width": 1080, "height": 1920}, "181.2", "up to 180 seconds"),
     ],
 )
 def test_upload_validation_rejects_landscape_or_long_video(monkeypatch, video_stream, duration, expected):
