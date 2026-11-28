@@ -11,7 +11,7 @@ from typing import Any
 
 import httpx
 
-from app.storage import record_render_completed, update_render_job
+from app.storage import record_render_completed, render_directory, update_render_job
 
 
 def _required_file(name: str) -> Path:
@@ -244,7 +244,7 @@ def render_shorts_job(job: dict[str, Any]) -> Path:
     if not checkpoint:
         raise RuntimeError("COMFYUI_CHECKPOINT is required. It must match a checkpoint installed in ComfyUI.")
 
-    render_root = Path(os.getenv("STUDIO_RENDER_DIR", "backend/data/renders")).expanduser().resolve()
+    render_root = render_directory()
     job_dir = render_root / f"project_{project_id}" / f"job_{job_id}"
     job_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     try:
