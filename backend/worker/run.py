@@ -2,7 +2,7 @@ import os
 import time
 import traceback
 
-from app.storage import claim_next_render_job, update_render_job
+from app.storage import claim_next_render_job, record_render_failed, update_render_job
 from worker.shorts_renderer import render_shorts_job
 
 
@@ -28,9 +28,14 @@ def run_forever() -> None:
                 update_render_job(
                     int(job["id"]),
                     status="failed",
-                    progress=0,
                     current_step="Render failed",
                     error_message=str(exc)[:1800],
+                )
+                record_render_failed(
+                    int(job["id"]),
+                    int(job["project_id"]),
+                    str(job["project"]["title"]),
+                    str(exc),
                 )
             time.sleep(poll_seconds)
 
