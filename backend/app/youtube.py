@@ -369,9 +369,9 @@ def _count_channel_shorts(youtube: Any, playlist_id: str | None) -> dict[str, An
         "shorts_scan_limit": scan_limit,
         "shorts_metadata_unavailable": metadata_unavailable,
         "shorts_count_note": (
-            "Complete metadata scan using the standard-channel Shorts duration and aspect-ratio rules."
+            "Complete metadata scan using standard-channel Shorts duration and aspect-ratio rules. Official Artist Channels can use a different effective date."
             if is_complete
-            else "At least this many Shorts were identified. Some upload file metadata was unavailable or the scan reached its limit."
+            else "At least this many Shorts were identified. Some upload metadata was unavailable or the scan reached its limit. Official Artist Channels can use a different effective date."
         ),
     }
     _short_count_cache[playlist_id] = (time.monotonic(), dict(result))
@@ -629,6 +629,7 @@ async def youtube_upload(
         if not video_id:
             raise HTTPException(status_code=502, detail="YouTube did not return a video ID after upload.")
         record_youtube_upload(video_id, title.strip(), privacy_status)
+        _short_count_cache.clear()
         return {
             "uploaded": True,
             "video_id": video_id,
