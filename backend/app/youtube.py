@@ -290,6 +290,14 @@ def _shorts_analytics(analytics: Any, days: int) -> dict[str, Any]:
         key: sum(float(row.get(key) or 0) for row in recent_rows)
         for key in ["views", "engagedViews", "likes", "comments", "shares", "estimatedMinutesWatched"]
     }
+    daily = [
+        {
+            "date": row.get("day"),
+            "views": int(float(row.get("views") or 0)),
+            "engaged_views": int(float(row.get("engagedViews") or 0)),
+        }
+        for row in recent_rows
+    ]
     top = analytics.reports().query(
         ids="channel==MINE",
         startDate="2019-01-01",
@@ -306,6 +314,7 @@ def _shorts_analytics(analytics: Any, days: int) -> dict[str, Any]:
     return {
         "lifetime": {key: float(shorts_all_time.get(key) or 0) for key in ["views", "engagedViews", "likes", "comments", "shares", "estimatedMinutesWatched"]},
         "recent": recent_totals,
+        "daily": daily,
         "recent_days": days,
         "top_shorts_analytics_rows": short_videos,
         "top_shorts_limit": 200,
@@ -320,6 +329,47 @@ def youtube_dashboard(days: int = Query(default=28, ge=7, le=365)):
     try:
         channel = _get_channel_summary(youtube)
         shorts = _shorts_analytics(analytics, days)
+        analytics_rows = shorts.pop("top_shorts_analytics_rows", [])
+        short_ids = [str(row.get("video")) for row in analytics_rows if row.get("video")]
+        details_by_id: dict[str, dict[str, Any]] = {}
+        for offset in range(0, len(short_ids), 50):
+            batch_ids = short_ids[offset:offset + 50]
+            if not batch_ids:
+                continue
+            detail_response = youtube.videos().list(
+                part="snippet,statistics,contentDetails,status",
+                id=",".join(batch_ids),
+            ).execute()
+            for item in detail_response.get("items", []):
+                snippet = item.get("snippet", {})
+                stats = item.get("statistics", {})
+                details_by_id[item.get("id")] = {
+                    "video_id": item.get("id"),
+                    "title": snippet.get("title", "Untitled Short"),
+                    "published_at": snippet.get("publishedAt"),
+                    "thumbnail": snippet.get("thumbnails", {}).get("medium", {}).get("url")
+                        or snippet.get("thumbnails", {}).get("default", {}).get("url"),
+                    "youtube_url": f"https://www.youtube.com/shorts/{item.get('id')}",
+                    "channel_views": int(stats.get("viewCount", 0)),
+                    "likes": int(stats.get("likeCount", 0)),
+                    "comments": int(stats.get("commentCount", 0)),
+                    "duration": item.get("contentDetails", {}).get("duration"),
+                    "privacy_status": item.get("status", {}).get("privacyStatus"),
+                }
+        shorts["top_videos"] = [
+            {
+                **details_by_id.get(str(row.get("video")), {"video_id": str(row.get("video"))}),
+                "analytics_views": int(float(row.get("views") or 0)),
+                "engaged_views": int(float(row.get("engagedViews") or 0)),
+                "analytics_likes": int(float(row.get("likes") or 0)),
+                "analytics_comments": int(float(row.get("comments") or 0)),
+                "shares": int(float(row.get("shares") or 0)),
+                "watch_time_minutes": float(row.get("estimatedMinutesWatched") or 0),
+                "average_view_duration": float(row.get("averageViewDuration") or 0),
+            }
+            for row in analytics_rows
+        ]
+        shorts["shorts_in_top_report"] = len(analytics_rows)
         uploads = _recent_uploads(youtube, channel.get("uploads_playlist_id"))
         local_counts = project_counts()
         return {
