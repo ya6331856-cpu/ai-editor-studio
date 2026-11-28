@@ -33,7 +33,7 @@ def choose_camera_direction(text: str) -> str:
 def build_scene(index: int, paragraph: str, style: str, aspect_ratio: str) -> dict:
     words = paragraph.split()
     duration = max(5, min(25, round(len(words) / 2.4)))
-    clean = re.sub(r"\\s+", " ", paragraph).strip()
+    clean = re.sub(r"\s+", " ", paragraph).strip()
     return {
         "scene_number": index,
         "source_text": paragraph,
@@ -58,7 +58,7 @@ def health():
 
 @app.post("/api/projects/plan")
 def create_plan(request: ScriptPlanRequest):
-    paragraphs = [part.strip() for part in re.split(r"\\n\\s*\\n+", request.script) if part.strip()]
+    paragraphs = [part.strip() for part in re.split(r"\n\s*\n+", request.script) if part.strip()]
     if not paragraphs:
         paragraphs = [request.script.strip()]
     scenes = [build_scene(index + 1, part, request.style, request.aspect_ratio) for index, part in enumerate(paragraphs)]
