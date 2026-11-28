@@ -276,7 +276,7 @@ async def create_local_ai_scenes(request: ScriptPlanRequest) -> list[dict]:
         "voiceover_text, caption_text, sound_design, transition and estimated_duration_seconds. "
         "Use 3 to 8 seconds per scene, vertical 9:16 composition, strong visual storytelling, "
         "and concise readable captions. Preserve all recurring character details exactly. "
-        "Do not invent dialogue or change the plot. Keep the complete video target at 60 seconds or less; "
+        "Do not invent dialogue or change the plot. Keep the complete video target at 180 seconds or less; "
         "if the script cannot fit, return the best scene plan and let the caller flag its duration."
     )
     user_prompt = json.dumps(
@@ -286,7 +286,7 @@ async def create_local_ai_scenes(request: ScriptPlanRequest) -> list[dict]:
             "aspect_ratio": "9:16",
             "script": request.script,
             "recurring_characters": character_details,
-            "required_scene_count": "Use as many scenes as necessary; usually 6–12 for a 60-second Short.",
+            "required_scene_count": "Use as many scenes as necessary; usually one scene per 1–2 script sentences for a Short up to 3 minutes.",
             "json_shape": {
                 "scenes": [
                     {
@@ -402,7 +402,7 @@ async def create_plan(request: ScriptPlanRequest):
         "characters": [character.model_dump() for character in request.characters],
         "character_consistency_enabled": bool(request.characters),
         "total_estimated_duration_seconds": duration,
-        "shorts_duration_check": "within_60_seconds" if duration <= 180 else "over_60_seconds_review_script",
+        "shorts_duration_check": "within_3_minutes" if duration <= 180 else "over_3_minutes_review_script",
         "scenes": scenes,
         "status": "draft",
         "director_mode": director_mode,
