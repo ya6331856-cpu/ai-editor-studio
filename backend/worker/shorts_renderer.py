@@ -207,7 +207,7 @@ def _render_scene(
             ffmpeg, "-y",
             "-loop", "1", "-framerate", "25", "-i", str(image_path),
             "-i", str(audio_path),
-            "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,format=yuv420p",
+            "-vf", "scale=1188:2112:force_original_aspect_ratio=increase,crop=1188:2112,zoompan=z='min(zoom+0.0005,1.08)':d=1:s=1080x1920:fps=25,format=yuv420p",
             "-af", "apad",
             "-map", "0:v:0", "-map", "1:a:0",
             "-r", "25", "-t", f"{duration:.3f}",
