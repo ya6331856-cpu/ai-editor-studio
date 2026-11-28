@@ -483,7 +483,7 @@ export default function Home() {
             {!capabilities?.local_language_model.configured && <small className="local-ai-help">Until a local model is configured, the storyboard uses basic rule-based planning.</small>}
           </div>
           <label>COMPLETE SCRIPT</label><textarea className="script-input" value={script} onChange={e => setScript(e.target.value)} placeholder="Paste your full YouTube Shorts script here..."/>
-          <div className="script-meta"><span>{fmt(words)} words</span><span>Suggested duration: 30–60 seconds</span></div>
+          <div className="script-meta"><span>{fmt(words)} words</span><span>Suggested duration: up to 3 minutes</span></div>
           <button className="primary-btn wide" disabled={planning} onClick={createStoryboard}><WandSparkles size={16}/>{planning ? 'Building storyboard…' : 'Save script & build storyboard'}<ArrowUpRight size={15}/></button>
           {notice && activePage === 'studio' && <div className="inline-success"><CheckCircle2 size={15}/>{notice}</div>}
           {error && <div className="inline-error"><AlertCircle size={15}/>{error}</div>}
@@ -511,7 +511,7 @@ export default function Home() {
           {renderJob.status === 'completed' && <a className="primary-btn" href={`${API_BASE}/api/render-jobs/${renderJob.id}/download`}>Download final MP4 <Upload size={15}/></a>}
           {renderJob.status === 'failed' && <p className="inline-error"><AlertCircle size={14}/>{renderJob.error_message || 'Rendering failed. Check local tool configuration.'}</p>}
         </div>}
-        {plan.shorts_duration_check !== 'within_60_seconds' && <div className="inline-error"><AlertCircle size={15}/>This storyboard is estimated above 60 seconds. Shorten or split the script into multiple Shorts.</div>}
+        {plan.shorts_duration_check !== 'within_60_seconds' && <div className="inline-error"><AlertCircle size={15}/>This storyboard is estimated above 3 minutes. Shorten or split the script into multiple Shorts.</div>}
         <div className="scene-grid">{plan.scenes.map((scene: any) => <article className="scene-card" key={scene.scene_number}><div className="scene-top"><b>SCENE {String(scene.scene_number).padStart(2, '0')}</b><span>{scene.estimated_duration_seconds}s</span></div><p>{scene.source_text}</p><small>CAMERA</small><span>{scene.camera_direction}</span><small>VISUAL PROMPT</small><span>{scene.visual_prompt}</span><small>VOICE / CAPTION</small><span>{scene.caption_text}</span></article>)}</div>
       </section>}
     </div>;
