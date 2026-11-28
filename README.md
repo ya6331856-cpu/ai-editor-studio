@@ -4,7 +4,7 @@ A private, personal-use workspace to manage your YouTube channel and create vert
 
 ## Dashboard features
 - Overview, AI Video Studio, My Shorts, Analytics, Activity History, and Settings.
-- Real channel metrics after Google OAuth: subscribers, total channel views, total channel uploads, lifetime Shorts metrics, recent Shorts performance, top Shorts report, and recent uploads.
+- Real channel metrics after Google OAuth: subscribers, total channel views, total channel uploads, a metadata-based total Shorts scan, lifetime Shorts metrics, recent Shorts performance, top Shorts report, and recent uploads.
 - Local SQLite project and activity history.
 - Owner-only password login for private deployments.
 - YouTube upload for already-rendered videos, with Private as the recommended/default privacy selection and a confirmation before Public upload.
