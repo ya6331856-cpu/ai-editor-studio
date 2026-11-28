@@ -193,3 +193,14 @@ h1{font:800 clamp(27px,3vw,37px) Manrope;letter-spacing:-1.5px;margin:9px 0 6px}
 .upload-form .upload-inputs{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:12px}
 .upload-form .primary-btn{margin-top:14px}
 @media(max-width:760px){.upload-form .upload-inputs{grid-template-columns:1fr}}
+
+.login-screen{min-height:100vh;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse at 50% 0,#292247 0,transparent 45%),var(--bg)}
+.login-card{width:min(100%,420px);padding:30px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#151e2b,#101722);box-shadow:0 24px 90px #0005}
+.login-card>.brand-icon{margin-bottom:22px}
+.login-card h1{font-size:27px;margin:10px 0 7px}
+.login-card>p{font-size:11px;line-height:1.6;color:var(--muted);margin:0 0 24px}
+.login-card label{display:block;color:#a1afc2;font-size:8px;font-weight:700;letter-spacing:1.1px;margin-bottom:7px}
+.login-card input{width:100%;padding:12px;border:1px solid #2b384b;border-radius:8px;background:#0d141f;color:var(--text);font-size:11px;outline:none}
+.login-card input:focus{border-color:#8e7cf0}
+.login-card .primary-btn{margin-top:15px}
+.login-card>small{display:block;color:var(--muted-2);font-size:8px;line-height:1.6;margin-top:20px}
