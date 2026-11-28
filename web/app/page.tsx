@@ -383,6 +383,7 @@ export default function Home() {
           <label>COMPLETE SCRIPT</label><textarea className="script-input" value={script} onChange={e => setScript(e.target.value)} placeholder="Paste your full YouTube Shorts script here..."/>
           <div className="script-meta"><span>{fmt(words)} words</span><span>Suggested duration: 30–60 seconds</span></div>
           <button className="primary-btn wide" disabled={planning} onClick={createStoryboard}><WandSparkles size={16}/>{planning ? 'Building storyboard…' : 'Save script & build storyboard'}<ArrowUpRight size={15}/></button>
+          {notice && activePage === 'studio' && <div className="inline-success"><CheckCircle2 size={15}/>{notice}</div>}
           {error && <div className="inline-error"><AlertCircle size={15}/>{error}</div>}
           {notice && <div className="inline-success"><CheckCircle2 size={15}/>{notice}</div>}
         </section>
