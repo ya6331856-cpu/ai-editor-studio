@@ -1,6 +1,7 @@
 import json
 import os
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -42,8 +43,21 @@ def connect() -> sqlite3.Connection:
     return connection
 
 
+@contextmanager
+def db_session():
+    connection = connect()
+    try:
+        yield connection
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
 def save_project(title: str, script: str, plan: dict[str, Any]) -> int:
-    with connect() as connection:
+    with db_session() as connection:
         cursor = connection.execute(
             """INSERT INTO projects (title, script, status, word_count, estimated_seconds, storyboard_json)
                VALUES (?, ?, ?, ?, ?, ?)""",
@@ -65,7 +79,7 @@ def save_project(title: str, script: str, plan: dict[str, Any]) -> int:
 
 
 def list_projects(limit: int = 50) -> list[dict[str, Any]]:
-    with connect() as connection:
+    with db_session() as connection:
         rows = connection.execute(
             """SELECT id, title, status, word_count, estimated_seconds, created_at
                FROM projects ORDER BY id DESC LIMIT ?""",
@@ -75,7 +89,7 @@ def list_projects(limit: int = 50) -> list[dict[str, Any]]:
 
 
 def project_counts() -> dict[str, int]:
-    with connect() as connection:
+    with db_session() as connection:
         project_count = connection.execute("SELECT COUNT(*) FROM projects").fetchone()[0]
         uploaded_count = connection.execute(
             "SELECT COUNT(*) FROM activity_events WHERE event_type = 'youtube_short_uploaded'"
@@ -84,7 +98,7 @@ def project_counts() -> dict[str, int]:
 
 
 def record_youtube_upload(video_id: str, title: str, privacy_status: str) -> None:
-    with connect() as connection:
+    with db_session() as connection:
         connection.execute(
             """INSERT INTO activity_events (event_type, title, reference_id, details_json)
                VALUES (?, ?, ?, ?)""",
@@ -93,7 +107,7 @@ def record_youtube_upload(video_id: str, title: str, privacy_status: str) -> Non
 
 
 def list_activity(limit: int = 30) -> list[dict[str, Any]]:
-    with connect() as connection:
+    with db_session() as connection:
         rows = connection.execute(
             """SELECT id, event_type, title, reference_id, details_json, created_at
                FROM activity_events ORDER BY id DESC LIMIT ?""",
