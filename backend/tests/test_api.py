@@ -34,3 +34,14 @@ def test_plan_rejects_too_short_script():
         json={"title": "Test", "script": "Too short"},
     )
     assert response.status_code == 422
+
+def test_plan_rejects_unsupported_aspect_ratio():
+    response = client.post(
+        "/api/projects/plan",
+        json={
+            "title": "Bad format",
+            "script": "This script is long enough to pass validation.",
+            "aspect_ratio": "4:3",
+        },
+    )
+    assert response.status_code == 422
