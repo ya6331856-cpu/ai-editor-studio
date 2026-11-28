@@ -1,4 +1,4 @@
-from app.youtube import _parse_youtube_duration, _video_is_standard_short
+from app.youtube import _count_channel_shorts, _parse_youtube_duration, _video_is_standard_short
 
 
 def test_parse_youtube_iso_duration():
