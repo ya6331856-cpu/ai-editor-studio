@@ -295,7 +295,10 @@ def _video_is_standard_short(video: dict[str, Any]) -> tuple[bool | None, str]:
     except (TypeError, ValueError, AttributeError):
         return None, "file_metadata_invalid"
 
-    maximum_duration = 60 if published_date < "2024-10-15" else 180
+    three_minute_start = os.getenv("YOUTUBE_SHORTS_THREE_MINUTE_START_DATE", "2024-10-15").strip()
+    if not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", three_minute_start):
+        three_minute_start = "2024-10-15"
+    maximum_duration = 60 if published_date < three_minute_start else 180
     is_square_or_vertical = width <= height
     is_short = is_square_or_vertical and duration_seconds <= maximum_duration
     return is_short, "identified_by_uploaded_dimensions_and_duration"
@@ -312,7 +315,9 @@ def _count_channel_shorts(youtube: Any, playlist_id: str | None) -> dict[str, An
             "shorts_count_note": "The uploads playlist is not available, so the channel Shorts count cannot be identified.",
         }
 
-    cached = _short_count_cache.get(playlist_id)
+    three_minute_start = os.getenv("YOUTUBE_SHORTS_THREE_MINUTE_START_DATE", "2024-10-15").strip()
+    cache_key = f"{playlist_id}:{three_minute_start}"
+    cached = _short_count_cache.get(cache_key)
     if cached and time.monotonic() - cached[0] < _SHORTS_CACHE_TTL_SECONDS:
         return dict(cached[1])
 
@@ -374,7 +379,7 @@ def _count_channel_shorts(youtube: Any, playlist_id: str | None) -> dict[str, An
             else "At least this many Shorts were identified. Some upload metadata was unavailable or the scan reached its limit. Official Artist Channels can use a different effective date."
         ),
     }
-    _short_count_cache[playlist_id] = (time.monotonic(), dict(result))
+    _short_count_cache[cache_key] = (time.monotonic(), dict(result))
     return result
 
 
