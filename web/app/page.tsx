@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '');
+function apiFetch(path: string, init: RequestInit = {}) { return fetch(`${API_BASE}${path}`, { ...init, credentials: 'include' }); }
 const navItems = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'studio', label: 'AI Video Studio', icon: WandSparkles },
@@ -128,7 +129,7 @@ export default function Home() {
   const words = script.trim() ? script.trim().split(/\s+/).length : 0;
 
   const loadStatus = useCallback(async () => {
-    const response = await fetch(`${API_BASE}/api/youtube/status`, { cache: 'no-store' });
+    const response = await apiFetch('/api/youtube/status', { cache: 'no-store' });
     if (!response.ok) throw new Error('Could not read YouTube connection status. Make sure the backend is running.');
     const data = await response.json();
     setYoutubeStatus(data);
@@ -136,7 +137,7 @@ export default function Home() {
   }, []);
 
   const loadProjects = useCallback(async () => {
-    const response = await fetch(`${API_BASE}/api/projects`, { cache: 'no-store' });
+    const response = await apiFetch('/api/projects', { cache: 'no-store' });
     if (response.ok) {
       const data = await response.json();
       setProjects(data.projects || []);
@@ -144,7 +145,7 @@ export default function Home() {
   }, []);
 
   const loadActivity = useCallback(async () => {
-    const response = await fetch(`${API_BASE}/api/activity`, { cache: 'no-store' });
+    const response = await apiFetch('/api/activity', { cache: 'no-store' });
     if (response.ok) {
       const data = await response.json();
       setEvents(data.events || []);
@@ -152,12 +153,12 @@ export default function Home() {
   }, []);
 
   const loadCapabilities = useCallback(async () => {
-    const response = await fetch(`${API_BASE}/api/studio/capabilities`, { cache: 'no-store' });
+    const response = await apiFetch('/api/studio/capabilities', { cache: 'no-store' });
     if (response.ok) setCapabilities(await response.json());
   }, []);
 
   const loadDashboard = useCallback(async () => {
-    const response = await fetch(`${API_BASE}/api/youtube/dashboard?days=28`, { cache: 'no-store' });
+    const response = await apiFetch('/api/youtube/dashboard?days=28', { cache: 'no-store' });
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || 'Unable to load YouTube analytics.');
     setDashboard(data);
@@ -220,7 +221,7 @@ export default function Home() {
     setConnectLoading(true);
     setError('');
     try {
-      const response = await fetch(`${API_BASE}/api/youtube/connect`, { cache: 'no-store' });
+      const response = await apiFetch('/api/youtube/connect', { cache: 'no-store' });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || 'YouTube connection is not configured yet.');
       window.location.href = data.authorization_url;
@@ -233,7 +234,7 @@ export default function Home() {
   async function disconnectYouTube() {
     if (!window.confirm('Remove this studio’s saved YouTube connection?')) return;
     try {
-      const response = await fetch(`${API_BASE}/api/youtube/disconnect`, { method: 'POST' });
+      const response = await apiFetch('/api/youtube/disconnect', { method: 'POST' });
       if (!response.ok) throw new Error('Could not remove the YouTube connection.');
       setDashboard(null);
       await loadStatus();
@@ -253,7 +254,7 @@ export default function Home() {
     setNotice('');
     setPlan(null);
     try {
-      const response = await fetch(`${API_BASE}/api/projects/plan`, {
+      const response = await apiFetch('/api/projects/plan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -297,7 +298,7 @@ export default function Home() {
       form.append('title', uploadTitle.trim());
       form.append('description', uploadDescription);
       form.append('privacy_status', uploadPrivacy);
-      const response = await fetch(`${API_BASE}/api/youtube/upload`, { method: 'POST', body: form });
+      const response = await apiFetch('/api/youtube/upload', { method: 'POST', body: form });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || 'YouTube upload failed.');
       setNotice(`Uploaded to YouTube: ${data.title}`);
