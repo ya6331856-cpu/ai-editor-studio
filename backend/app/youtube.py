@@ -270,7 +270,9 @@ def _video_is_standard_short(video: dict[str, Any]) -> tuple[bool | None, str]:
     snippet = video.get("snippet", {})
     published_at = str(snippet.get("publishedAt") or "")
     published_date = published_at[:10]
-    if not published_date or published_date < "2020-09-01":
+    if not published_date:
+        return None, "publish_date_unavailable"
+    if published_date < "2020-09-01":
         return False, "outside_standard_shorts_period"
 
     details = video.get("fileDetails")
