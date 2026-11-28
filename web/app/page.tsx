@@ -142,6 +142,8 @@ export default function Home() {
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadTitle, setUploadTitle] = useState('');
   const [uploadDescription, setUploadDescription] = useState('');
+  const [uploadTags, setUploadTags] = useState('');
+  const [uploadMadeForKids, setUploadMadeForKids] = useState('');
   const [uploadPrivacy, setUploadPrivacy] = useState('private');
   const [uploading, setUploading] = useState(false);
   const [plan, setPlan] = useState<any>(null);
@@ -301,6 +303,7 @@ export default function Home() {
       const savedPlan = data.storyboard || {};
       const character = savedPlan.characters?.[0];
       setTitle(data.title || project.title);
+      setUploadTitle(data.title || project.title);
       setScript(data.script || '');
       setStyle(savedPlan.style || 'Storytelling');
       setCharacterName(character?.name || '');
@@ -348,6 +351,7 @@ export default function Home() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail?.[0]?.msg || data.detail || 'Could not create the storyboard.');
       setPlan(data);
+      setUploadTitle(title);
       setNotice(data.director_mode === 'ollama_local_ai' ? 'Your local AI generated the storyboard and saved it to your studio.' : 'Storyboard saved. This is a rule-based preview; enable Local AI in the form after configuring Ollama.');
       await loadProjects();
       await loadActivity();
@@ -376,8 +380,8 @@ export default function Home() {
   }
 
   async function uploadShort() {
-    if (!uploadFile || !uploadTitle.trim()) {
-      setError('Choose a finished video file and enter its title first.');
+    if (!uploadFile || !uploadTitle.trim() || !uploadMadeForKids) {
+      setError('Choose a finished video, enter its title, and declare its audience.');
       return;
     }
     if (uploadPrivacy === 'public' && !window.confirm('Publish this Short publicly on your YouTube channel now?')) return;
@@ -389,7 +393,11 @@ export default function Home() {
       form.append('file', uploadFile);
       form.append('title', uploadTitle.trim());
       form.append('description', uploadDescription);
+      form.append('tags', uploadTags);
+      form.append('made_for_kids', uploadMadeForKids);
+      form.append('tags', uploadTags);
       form.append('privacy_status', uploadPrivacy);
+      form.append('made_for_kids', uploadMadeForKids);
       const response = await apiFetch('/api/youtube/upload', { method: 'POST', body: form });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || 'YouTube upload failed.');
@@ -397,9 +405,44 @@ export default function Home() {
       setUploadFile(null);
       setUploadTitle('');
       setUploadDescription('');
+      setUploadTags('');
+      setUploadMadeForKids('');
       await Promise.all([loadDashboard(), loadActivity()]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Upload failed.');
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function uploadRenderedShort(jobId: number) {
+    const titleToUse = uploadTitle.trim() || title.trim();
+    if (!titleToUse || !uploadMadeForKids) {
+      setError('Enter a YouTube title and declare whether the video is made for kids.');
+      return;
+    }
+    if (!youtubeStatus?.connected) {
+      setError('Connect your YouTube channel before publishing this rendered Short.');
+      return;
+    }
+    if (uploadPrivacy === 'public' && !window.confirm('Publish this AI-rendered Short publicly on your YouTube channel now?')) return;
+    setUploading(true);
+    setError('');
+    setNotice('');
+    try {
+      const form = new FormData();
+      form.append('title', titleToUse);
+      form.append('description', uploadDescription);
+      form.append('tags', uploadTags);
+      form.append('privacy_status', uploadPrivacy);
+      form.append('made_for_kids', uploadMadeForKids);
+      const response = await apiFetch(`/api/youtube/upload-render/${jobId}`, { method: 'POST', body: form });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || 'Could not upload the rendered Short.');
+      setNotice(`Published to YouTube: ${data.title}`);
+      await Promise.all([loadDashboard(), loadActivity()]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not publish the rendered Short.');
     } finally {
       setUploading(false);
     }
@@ -540,7 +583,21 @@ export default function Home() {
           <div className="render-job-heading"><b>Render job #{renderJob.id}</b><span className={renderJob.status === 'completed' ? 'state-pill good' : 'state-pill'}>{renderJob.status}</span></div>
           <div className="render-progress"><i style={{width: `${Math.max(0, Math.min(100, renderJob.progress))}%`}}/></div>
           <div className="render-job-meta"><span>{renderJob.current_step}</span><b>{renderJob.progress}%</b></div>
-          {renderJob.status === 'completed' && <a className="primary-btn" href={`${API_BASE}/api/render-jobs/${renderJob.id}/download`}>Download final MP4 <Upload size={15}/></a>}
+          {renderJob.status === 'completed' && <div className="render-publish">
+            <a className="secondary-btn" href={`${API_BASE}/api/render-jobs/${renderJob.id}/download`}>Download final MP4 <Upload size={15}/></a>
+            {youtubeStatus?.connected ? <form className="render-publish-form" onSubmit={event => { event.preventDefault(); void uploadRenderedShort(renderJob.id); }}>
+              <b>Publish this rendered video to YouTube</b>
+              <label>YOUTUBE TITLE</label><input value={uploadTitle || title} onChange={event => setUploadTitle(event.target.value)} maxLength={100} required/>
+              <label>DESCRIPTION (OPTIONAL)</label><textarea value={uploadDescription} onChange={event => setUploadDescription(event.target.value)} placeholder="Add a description..."/>
+              <label>TAGS (COMMA SEPARATED)</label><input value={uploadTags} onChange={event => setUploadTags(event.target.value)} placeholder="story, entertainment, shorts"/>
+              <div className="upload-inputs">
+                <div><label>PRIVACY</label><select value={uploadPrivacy} onChange={event => setUploadPrivacy(event.target.value)}><option value="private">Private (recommended)</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select></div>
+                <div><label>MADE FOR KIDS?</label><select value={uploadMadeForKids} onChange={event => setUploadMadeForKids(event.target.value)} required><option value="">Select audience…</option><option value="false">No, not made for kids</option><option value="true">Yes, made for kids</option></select></div>
+              </div>
+              <button className="primary-btn" type="submit" disabled={uploading}>{uploading ? 'Uploading to YouTube…' : 'Upload rendered Short'} <Youtube size={15}/></button>
+              <small className="metric-note">Private is the default. Public publishing asks for confirmation. YouTube upload uses your connected Google account.</small>
+            </form> : <div className="inline-error"><Youtube size={15}/>Connect YouTube in the dashboard before uploading this render.</div>}
+          </div>}
           {renderJob.status === 'failed' && <p className="inline-error"><AlertCircle size={14}/>{renderJob.error_message || 'Rendering failed. Check local tool configuration.'}</p>}
         </div>}
         {plan.shorts_duration_check !== 'within_3_minutes' && <div className="inline-error"><AlertCircle size={15}/>This storyboard is estimated above 3 minutes. Shorten or split the script into multiple Shorts.</div>}
@@ -565,8 +622,10 @@ export default function Home() {
               <div><label>PRIVACY</label><select value={uploadPrivacy} onChange={event => setUploadPrivacy(event.target.value)}><option value="private">Private (recommended)</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select></div></div>
             <label>FINISHED VIDEO FILE</label><input type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" onChange={event => setUploadFile(event.target.files?.[0] || null)}/>
             <label>DESCRIPTION (OPTIONAL)</label><textarea value={uploadDescription} onChange={event => setUploadDescription(event.target.value)} placeholder="Add a YouTube description..."/>
-            <button className="primary-btn" type="submit" disabled={uploading || !uploadFile}>{uploading ? 'Uploading to YouTube…' : 'Upload Short'} <Upload size={15}/></button>
-            <p className="metric-note">Only a finished video file is uploaded here. AI video rendering is a separate pending stage. Public publishing always asks for confirmation; default privacy is Private.</p>
+            <label>TAGS (COMMA SEPARATED)</label><input value={uploadTags} onChange={event => setUploadTags(event.target.value)} placeholder="story, entertainment, shorts"/>
+            <label>MADE FOR KIDS?</label><select value={uploadMadeForKids} onChange={event => setUploadMadeForKids(event.target.value)} required><option value="">Select audience…</option><option value="false">No, not made for kids</option><option value="true">Yes, made for kids</option></select>
+            <button className="primary-btn" type="submit" disabled={uploading || !uploadFile || !uploadMadeForKids}>{uploading ? 'Uploading to YouTube…' : 'Upload Short'} <Upload size={15}/></button>
+            <p className="metric-note">Only a finished vertical video up to 3 minutes is accepted. Public publishing asks for confirmation; default privacy is Private. A third-party Content ID claim can block Shorts over 1 minute worldwide.</p>
           </form>
         </section>
         <section className="panel"><div className="panel-heading"><div><span className="eyebrow">YOUR CONTENT</span><h2>Top Shorts by performance</h2></div></div>
