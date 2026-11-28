@@ -299,7 +299,7 @@ def _shorts_analytics(analytics: Any, days: int) -> dict[str, Any]:
         ids="channel==MINE",
         startDate="2019-01-01",
         endDate=today.isoformat(),
-        metrics=metrics,
+        metrics="views,engagedViews,estimatedMinutesWatched",
         dimensions="creatorContentType",
     ).execute()
     all_time_rows = _rows_by_header(all_time)
