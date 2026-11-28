@@ -5,6 +5,9 @@ import shutil
 from pathlib import Path
 
 import httpx
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parent.parent / ".env", override=False)
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
