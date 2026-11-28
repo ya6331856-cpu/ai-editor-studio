@@ -15,7 +15,7 @@ def test_planner_defaults_to_vertical_shorts():
     result = asyncio.run(create_plan(request))
     assert result["aspect_ratio"] == "9:16"
     assert result["video_format"] == "youtube_shorts"
-    assert result["target_duration_seconds"] == 60
+    assert result["target_duration_seconds"] == 180
 
 
 def test_scene_contains_caption_and_vertical_prompt():
