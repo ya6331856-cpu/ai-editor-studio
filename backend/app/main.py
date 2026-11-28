@@ -1,13 +1,18 @@
 import os
 import re
+import shutil
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-app = FastAPI(title="Personal YouTube Shorts Studio API", version="0.4.0")
+from .storage import list_activity, list_projects, save_project
+from .youtube import router as youtube_router
+
+app = FastAPI(title="Personal YouTube Creator Studio API", version="0.5.0")
 allowed_origins = [origin.strip() for origin in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",") if origin.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=allowed_origins, allow_credentials=True, allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Content-Type", "Authorization"])
+app.include_router(youtube_router)
 
 
 class CharacterProfile(BaseModel):
@@ -53,7 +58,7 @@ def character_lock(characters: list[CharacterProfile]) -> str:
 
 
 def split_into_short_scenes(script: str, target_words: int = 24, max_words: int = 34) -> list[str]:
-    """Group sentences into readable 3–8 second vertical-video beats."""
+    """Group script sentences into short, readable vertical-video beats."""
     paragraphs = [part.strip() for part in re.split(r"\n\s*\n+", script) if part.strip()]
     source = paragraphs or [script.strip()]
     scenes: list[str] = []
@@ -108,7 +113,31 @@ def build_scene(index: int, paragraph: str, style: str, aspect_ratio: str, chara
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "personal-youtube-shorts-studio-api", "version": "0.4.0"}
+    return {"status": "ok", "service": "personal-youtube-creator-studio-api", "version": "0.5.0"}
+
+
+@app.get("/api/studio/capabilities")
+def studio_capabilities():
+    ffmpeg_path = shutil.which("ffmpeg")
+    ollama_model = os.getenv("OLLAMA_MODEL", "").strip()
+    comfyui_url = os.getenv("COMFYUI_BASE_URL", "").strip()
+    return {
+        "ffmpeg": {"available": bool(ffmpeg_path), "path": ffmpeg_path, "purpose": "Local MP4 assembly and captions"},
+        "local_language_model": {"configured": bool(ollama_model), "model": ollama_model or None, "purpose": "Script understanding and scene direction"},
+        "image_workflow": {"configured": bool(comfyui_url), "endpoint_configured": bool(comfyui_url), "purpose": "Optional local image generation"},
+        "paid_ai_services_enabled": False,
+        "message": "Only locally configured tools are detected. No paid AI provider is enabled by this endpoint.",
+    }
+
+
+@app.get("/api/projects")
+def projects():
+    return {"projects": list_projects(), "count": len(list_projects())}
+
+
+@app.get("/api/activity")
+def activity():
+    return {"events": list_activity()}
 
 
 @app.post("/api/projects/plan")
@@ -116,7 +145,7 @@ def create_plan(request: ScriptPlanRequest):
     paragraphs = split_into_short_scenes(request.script)
     scenes = [build_scene(index + 1, part, request.style, request.aspect_ratio, request.characters) for index, part in enumerate(paragraphs)]
     duration = sum(scene["estimated_duration_seconds"] for scene in scenes)
-    return {
+    plan = {
         "project_title": request.title,
         "style": request.style,
         "aspect_ratio": request.aspect_ratio,
@@ -130,5 +159,7 @@ def create_plan(request: ScriptPlanRequest):
         "scenes": scenes,
         "status": "draft",
         "director_mode": "rule_based_preview",
-        "message": "A Shorts-oriented rule-based storyboard preview was created. No AI media has been generated yet; actual image-level identity consistency requires a connected generation provider with reference-image support.",
+        "message": "A Shorts-oriented rule-based storyboard preview was created and saved to this private studio database. No AI media has been generated yet.",
     }
+    plan["project_id"] = save_project(request.title, request.script, plan)
+    return plan
