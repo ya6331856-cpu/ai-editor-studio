@@ -20,7 +20,7 @@ def test_planner_defaults_to_vertical_shorts():
 
 def test_scene_contains_caption_and_vertical_prompt():
     request = ScriptPlanRequest(title="Test Short", script="A hero walks into a dark city. He looks around carefully.")
-    result = create_plan(request)
+    result = asyncio.run(create_plan(request))
     scene = result["scenes"][0]
     assert scene["caption_text"] == scene["voiceover_text"]
     assert "9:16" in scene["visual_prompt"]
