@@ -1,6 +1,11 @@
 import os
 import time
 import traceback
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parent.parent / ".env", override=False)
 
 from app.storage import claim_next_render_job, record_render_failed, update_render_job
 from worker.shorts_renderer import render_shorts_job
