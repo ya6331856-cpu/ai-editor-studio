@@ -29,7 +29,7 @@ def test_plan_builds_structured_scene_drafts():
     assert payload["scenes"][0]["scene_number"] == 1
     assert payload["scenes"][0]["visual_prompt"]
     assert payload["scenes"][0]["camera_direction"]
-    assert payload["scenes"][1]["camera_direction"].startswith("Dynamic tracking")
+    assert payload["scenes"][1]["camera_direction"].startswith("Dynamic vertical tracking")
 
 
 def test_character_consistency_lock_is_added_to_every_scene():
