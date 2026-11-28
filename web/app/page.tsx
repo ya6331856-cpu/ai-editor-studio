@@ -511,7 +511,7 @@ export default function Home() {
           {renderJob.status === 'completed' && <a className="primary-btn" href={`${API_BASE}/api/render-jobs/${renderJob.id}/download`}>Download final MP4 <Upload size={15}/></a>}
           {renderJob.status === 'failed' && <p className="inline-error"><AlertCircle size={14}/>{renderJob.error_message || 'Rendering failed. Check local tool configuration.'}</p>}
         </div>}
-        {plan.shorts_duration_check !== 'within_60_seconds' && <div className="inline-error"><AlertCircle size={15}/>This storyboard is estimated above 3 minutes. Shorten or split the script into multiple Shorts.</div>}
+        {plan.shorts_duration_check !== 'within_3_minutes' && <div className="inline-error"><AlertCircle size={15}/>This storyboard is estimated above 3 minutes. Shorten or split the script into multiple Shorts.</div>}
         <div className="scene-grid">{plan.scenes.map((scene: any) => <article className="scene-card" key={scene.scene_number}><div className="scene-top"><b>SCENE {String(scene.scene_number).padStart(2, '0')}</b><span>{scene.estimated_duration_seconds}s</span></div><p>{scene.source_text}</p><small>CAMERA</small><span>{scene.camera_direction}</span><small>VISUAL PROMPT</small><span>{scene.visual_prompt}</span><small>VOICE / CAPTION</small><span>{scene.caption_text}</span></article>)}</div>
       </section>}
     </div>;
