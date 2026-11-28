@@ -19,7 +19,7 @@ python -m worker.run
 The worker checks the SQLite queue every few seconds and renders jobs locally. It must remain running until jobs finish.
 
 ## Configure local media tools
-Copy `.env.example` to `.env` and load those variables in your shell/service:
+Copy `.env.example` to `.env` in the `backend/` folder. FastAPI and the render worker automatically load this file through python-dotenv:
 - `COMFYUI_BASE_URL`, `COMFYUI_CHECKPOINT`: local ComfyUI API and exact checkpoint filename.
 - `PIPER_COMMAND`, `PIPER_MODEL_PATH`: Piper executable and ONNX voice model.
 - `FFMPEG_COMMAND`, `FFPROBE_COMMAND`: installed media binaries.
