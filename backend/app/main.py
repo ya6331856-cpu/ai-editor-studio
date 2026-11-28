@@ -2,10 +2,12 @@ import os
 import re
 import shutil
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+from .auth import auth_enabled, is_authenticated, router as auth_router
 from .storage import list_activity, list_projects, save_project
 from .youtube import router as youtube_router
 
@@ -13,6 +15,24 @@ app = FastAPI(title="Personal YouTube Creator Studio API", version="0.5.0")
 allowed_origins = [origin.strip() for origin in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",") if origin.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=allowed_origins, allow_credentials=True, allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Content-Type", "Authorization"])
 app.include_router(youtube_router)
+app.include_router(auth_router)
+
+
+@app.middleware("http")
+async def owner_access_gate(request: Request, call_next):
+    path = request.url.path
+    public_paths = {
+        "/health",
+        "/api/auth/status",
+        "/api/auth/login",
+        "/api/auth/logout",
+        "/api/youtube/oauth/callback",
+    }
+    if request.method == "OPTIONS" or not path.startswith("/api/") or path in public_paths or not auth_enabled():
+        return await call_next(request)
+    if not is_authenticated(request.cookies.get("studio_session")):
+        return JSONResponse(status_code=401, content={"detail": "Enter your private Creator Studio password to continue."})
+    return await call_next(request)
 
 
 class CharacterProfile(BaseModel):
