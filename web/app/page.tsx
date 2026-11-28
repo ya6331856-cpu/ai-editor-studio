@@ -394,8 +394,6 @@ export default function Home() {
       form.append('title', uploadTitle.trim());
       form.append('description', uploadDescription);
       form.append('tags', uploadTags);
-      form.append('made_for_kids', uploadMadeForKids);
-      form.append('tags', uploadTags);
       form.append('privacy_status', uploadPrivacy);
       form.append('made_for_kids', uploadMadeForKids);
       const response = await apiFetch('/api/youtube/upload', { method: 'POST', body: form });
