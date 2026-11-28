@@ -230,3 +230,13 @@ h1{font:800 clamp(27px,3vw,37px) Manrope;letter-spacing:-1.5px;margin:9px 0 6px}
 
 .metric-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:760px){.metric-grid.three{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.render-publish{display:flex;flex-direction:column;gap:13px;margin-top:14px;padding:14px;border:1px solid #3a3457;border-radius:11px;background:#211d35aa}
+.render-publish-form{display:flex;flex-direction:column;gap:7px;padding-top:13px;border-top:1px solid var(--line)}
+.render-publish-form>b{font:700 11px Manrope;color:#e6e1ff}
+.render-publish-form label{margin-top:7px;color:#a1afc2;font-size:8px;font-weight:700;letter-spacing:1px}
+.render-publish-form input,.render-publish-form textarea,.render-publish-form select{width:100%;border:1px solid #2b384b;background:#0d141f;color:var(--text);border-radius:8px;padding:10px 11px;font-size:10px;outline:none}
+.render-publish-form textarea{min-height:68px;resize:vertical}
+.render-publish-form .upload-inputs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.render-publish-form .metric-note{margin:3px 0 0}
+@media(max-width:760px){.render-publish-form .upload-inputs{grid-template-columns:1fr}}
