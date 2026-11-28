@@ -227,3 +227,6 @@ h1{font:800 clamp(27px,3vw,37px) Manrope;letter-spacing:-1.5px;margin:9px 0 6px}
 .render-job-meta b{color:#d5ccff}
 .render-job-card .primary-btn{font-size:9px}
 @media(max-width:760px){.render-action-panel{align-items:flex-start;flex-direction:column}.render-action-panel .primary-btn{width:100%}}
+
+.metric-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:760px){.metric-grid.three{grid-template-columns:repeat(2,minmax(0,1fr))}}
