@@ -45,7 +45,8 @@ def _configured() -> bool:
 
 
 def _token_path() -> Path:
-    path = Path(os.getenv("YOUTUBE_TOKEN_FILE", "backend/data/youtube-token.enc"))
+    configured = os.getenv("YOUTUBE_TOKEN_FILE")
+    path = Path(configured) if configured else Path(__file__).resolve().parent.parent / "data" / "youtube-token.enc"
     path.parent.mkdir(parents=True, exist_ok=True)
     return path
 
