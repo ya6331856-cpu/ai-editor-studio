@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import json
 import os
 import secrets
@@ -27,9 +29,6 @@ SCOPES = [
 ]
 GOOGLE_AUTH_URI = "https://accounts.google.com/o/oauth2/auth"
 GOOGLE_TOKEN_URI = "https://oauth2.googleapis.com/token"
-_pending_states: dict[str, float] = {}
-
-
 def _config() -> dict[str, str]:
     return {
         "client_id": os.getenv("GOOGLE_CLIENT_ID", "").strip(),
@@ -83,6 +82,37 @@ def _build_flow(state: str | None = None) -> Flow:
         state=state,
         redirect_uri=cfg["redirect_uri"],
     )
+
+
+def _new_oauth_state() -> str:
+    issued_at = str(int(time.time()))
+    nonce = secrets.token_urlsafe(24)
+    payload = f"{issued_at}.{nonce}"
+    signature = hmac.new(
+        _config()["encryption_key"].encode("utf-8"),
+        payload.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    return f"{payload}.{signature}"
+
+
+def _valid_oauth_state(state: str | None) -> bool:
+    if not state:
+        return False
+    try:
+        issued_at, nonce, signature = state.split(".", 2)
+        timestamp = int(issued_at)
+    except (ValueError, TypeError):
+        return False
+    if not nonce or time.time() - timestamp > 600 or timestamp > time.time() + 60:
+        return False
+    payload = f"{issued_at}.{nonce}"
+    expected = hmac.new(
+        _config()["encryption_key"].encode("utf-8"),
+        payload.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    return hmac.compare_digest(signature, expected)
 
 
 def _save_credentials(credentials: Credentials) -> None:
@@ -149,14 +179,8 @@ def youtube_status():
 
 @router.get("/connect")
 def youtube_connect():
-    flow = _build_flow()
-    state = secrets.token_urlsafe(32)
-    _pending_states[state] = time.time()
-    # Keep only recent one-time states for this single-owner personal studio.
-    now = time.time()
-    for old_state, created_at in list(_pending_states.items()):
-        if now - created_at > 600:
-            _pending_states.pop(old_state, None)
+    state = _new_oauth_state()
+    flow = _build_flow(state=state)
     authorization_url, _ = flow.authorization_url(
         access_type="offline",
         include_granted_scopes="true",
@@ -171,8 +195,7 @@ def youtube_oauth_callback(code: str | None = None, state: str | None = None, er
     frontend_url = os.getenv("WEB_APP_URL", "http://localhost:3000").rstrip("/")
     if error:
         return RedirectResponse(f"{frontend_url}/?youtube=denied")
-    created_at = _pending_states.pop(state or "", None)
-    if not code or not state or created_at is None or time.time() - created_at > 600:
+    if not code or not _valid_oauth_state(state):
         raise HTTPException(status_code=400, detail="YouTube authorization state is missing, expired, or invalid. Start Connect YouTube again.")
     flow = _build_flow(state=state)
     try:
