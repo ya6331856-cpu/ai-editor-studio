@@ -132,7 +132,8 @@ def studio_capabilities():
 
 @app.get("/api/projects")
 def projects():
-    return {"projects": list_projects(), "count": len(list_projects())}
+    items = list_projects()
+    return {"projects": items, "count": len(items)}
 
 
 @app.get("/api/activity")
