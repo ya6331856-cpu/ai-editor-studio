@@ -1,3 +1,5 @@
+import asyncio
+
 from app.main import ScriptPlanRequest, create_plan, split_into_short_scenes
 
 
@@ -10,7 +12,7 @@ def test_short_scene_splitter_breaks_long_script_into_beats():
 
 def test_planner_defaults_to_vertical_shorts():
     request = ScriptPlanRequest(title="Test Short", script="This is a sufficiently long test script for a short video.")
-    result = create_plan(request)
+    result = asyncio.run(create_plan(request))
     assert result["aspect_ratio"] == "9:16"
     assert result["video_format"] == "youtube_shorts"
     assert result["target_duration_seconds"] == 60
