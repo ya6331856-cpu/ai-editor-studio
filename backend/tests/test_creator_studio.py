@@ -47,3 +47,23 @@ def test_studio_capabilities_never_enable_paid_ai_by_default(monkeypatch):
 
     assert response.status_code == 200
     assert response.json()["paid_ai_services_enabled"] is False
+
+
+def test_owner_password_gate_and_login_cookie(monkeypatch):
+    monkeypatch.setenv("STUDIO_ACCESS_PASSWORD", "correct-horse-battery-staple")
+    monkeypatch.setenv("STUDIO_SESSION_SECRET", "a-long-random-test-session-secret-123456")
+    monkeypatch.setenv("STUDIO_COOKIE_SECURE", "false")
+    monkeypatch.setenv("WEB_APP_URL", "http://localhost:3000")
+
+    blocked = client.get("/api/projects")
+    assert blocked.status_code == 401
+
+    login_response = client.post(
+        "/api/auth/login",
+        json={"password": "correct-horse-battery-staple"},
+    )
+    assert login_response.status_code == 200
+    assert "studio_session" in login_response.cookies
+
+    authorized = client.get("/api/projects", cookies=login_response.cookies)
+    assert authorized.status_code == 200
