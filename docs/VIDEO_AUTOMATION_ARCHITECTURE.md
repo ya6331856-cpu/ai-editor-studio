@@ -28,7 +28,7 @@ A private production workspace for one creator. It combines a personal YouTube c
 6. Piper synthesizes each scene's narration to WAV using the configured local voice.
 7. FFmpeg turns each image/audio pair into a 1080×1920 MP4 scene, joins clips, and burns captions into the final MP4.
 8. The dashboard tracks progress and offers the MP4 for download.
-9. Owner may upload a finished MP4 to YouTube using OAuth; default privacy is Private, with a confirmation before Public publishing.
+9. Owner may upload a finished MP4 to YouTube using OAuth, either from a local file or directly from a completed render job; audience declaration is explicit, default privacy is Private, and Public publishing requires confirmation.
 
 ## Honest current renderer scope
 The first working renderer is an **AI-image-based** Shorts creator, not a generative-video model. It does not yet create full motion video clips, reference-image identity locking, music beds, sound effects, or custom transitions. Character consistency is textual prompt guidance only. These are later enhancements.
