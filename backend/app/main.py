@@ -144,10 +144,11 @@ def health():
 def studio_capabilities():
     ffmpeg_path = shutil.which("ffmpeg")
     ollama_model = os.getenv("OLLAMA_MODEL", "").strip()
+    ollama_url = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").strip()
     comfyui_url = os.getenv("COMFYUI_BASE_URL", "").strip()
     return {
         "ffmpeg": {"available": bool(ffmpeg_path), "path": ffmpeg_path, "purpose": "Local MP4 assembly and captions"},
-        "local_language_model": {"configured": bool(ollama_model), "model": ollama_model or None, "purpose": "Script understanding and scene direction"},
+        "local_language_model": {"configured": bool(ollama_model), "model": ollama_model or None, "base_url": ollama_url, "purpose": "Local AI script understanding and scene direction"},
         "image_workflow": {"configured": bool(comfyui_url), "endpoint_configured": bool(comfyui_url), "purpose": "Optional local image generation"},
         "paid_ai_services_enabled": False,
         "message": "Only locally configured tools are detected. No paid AI provider is enabled by this endpoint.",
