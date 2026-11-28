@@ -8,7 +8,6 @@ import tempfile
 import secrets
 import time
 from datetime import date, timedelta
-from io import BytesIO
 from pathlib import Path
 from typing import Any
 
@@ -20,7 +19,7 @@ from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import Flow
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
-from googleapiclient.http import MediaIoBaseUpload
+from googleapiclient.http import MediaFileUpload
 
 from .storage import project_counts, record_youtube_upload
 
@@ -410,17 +409,12 @@ def youtube_dashboard(days: int = Query(default=28, ge=7, le=365)):
         raise HTTPException(status_code=502, detail="YouTube returned an error while loading channel analytics. Check API access and try again.") from exc
 
 
-def _validate_vertical_short_video(content: bytes, original_filename: str | None) -> dict[str, Any]:
+def _validate_vertical_short_video(video_path: Path) -> dict[str, Any]:
     configured = os.getenv("FFPROBE_COMMAND", "ffprobe").strip()
-    executable = shutil.which(configured) or (configured if Path(configured).is_file() else None)
+    executable = shutil.which(configured) or (configured if Path(configured).expanduser().is_file() else None)
     if not executable:
         raise HTTPException(status_code=503, detail="FFprobe is required to verify that the upload is a vertical Short. Install FFmpeg/FFprobe first.")
-    suffix = Path(original_filename or "short.mp4").suffix or ".mp4"
-    temporary_path = None
     try:
-        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as temporary:
-            temporary.write(content)
-            temporary_path = Path(temporary.name)
         result = subprocess.run(
             [
                 executable,
@@ -428,7 +422,7 @@ def _validate_vertical_short_video(content: bytes, original_filename: str | None
                 "-show_entries", "stream=codec_type,width,height",
                 "-show_entries", "format=duration",
                 "-of", "json",
-                str(temporary_path),
+                str(video_path),
             ],
             capture_output=True,
             text=True,
@@ -453,10 +447,6 @@ def _validate_vertical_short_video(content: bytes, original_filename: str | None
         raise
     except (ValueError, KeyError, OSError, subprocess.TimeoutExpired, json.JSONDecodeError) as exc:
         raise HTTPException(status_code=422, detail="Could not validate the selected video. Export a standard vertical MP4 and try again.") from exc
-    finally:
-        if temporary_path:
-            temporary_path.unlink(missing_ok=True)
-
 
 @router.post("/upload")
 async def youtube_upload(
@@ -469,37 +459,56 @@ async def youtube_upload(
         raise HTTPException(status_code=422, detail="Privacy must be private, unlisted, or public.")
     if file.content_type not in {"video/mp4", "video/quicktime", "video/webm"}:
         raise HTTPException(status_code=415, detail="Upload a supported video file (MP4, MOV, or WebM).")
-    content = await file.read()
-    if not content:
-        raise HTTPException(status_code=400, detail="The selected video file is empty.")
-    if len(content) > 512 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="This personal studio upload limit is 512 MB.")
-    video_info = _validate_vertical_short_video(content, file.filename)
-    youtube, _ = _google_services()
-    body = {
-        "snippet": {"title": title.strip(), "description": description, "categoryId": "22"},
-        "status": {"privacyStatus": privacy_status, "selfDeclaredMadeForKids": False},
-    }
-    media = MediaIoBaseUpload(
-        BytesIO(content),
-        mimetype=file.content_type,
-        chunksize=8 * 1024 * 1024,
-        resumable=True,
-    )
+
+    maximum_bytes = 512 * 1024 * 1024
+    suffix = Path(file.filename or "short.mp4").suffix or ".mp4"
+    temporary_path: Path | None = None
+    total_bytes = 0
     try:
-        result = youtube.videos().insert(part="snippet,status", body=body, media_body=media).execute()
-    except HttpError as exc:
-        raise HTTPException(status_code=502, detail="YouTube could not publish this video. Check channel upload permissions and API quota.") from exc
-    video_id = result.get("id")
-    if not video_id:
-        raise HTTPException(status_code=502, detail="YouTube did not return a video ID after upload.")
-    record_youtube_upload(video_id, title.strip(), privacy_status)
-    return {
-        "uploaded": True,
-        "video_id": video_id,
-        "title": title.strip(),
-        "privacy_status": privacy_status,
-        "video": video_info,
-        "youtube_url": f"https://www.youtube.com/shorts/{video_id}",
-        "message": "Video uploaded. YouTube may take some time to finish processing it.",
-    }
+        with tempfile.NamedTemporaryFile(prefix="creator-short-", suffix=suffix, delete=False) as temporary:
+            temporary_path = Path(temporary.name)
+            while True:
+                chunk = await file.read(8 * 1024 * 1024)
+                if not chunk:
+                    break
+                total_bytes += len(chunk)
+                if total_bytes > maximum_bytes:
+                    raise HTTPException(status_code=413, detail="This personal studio upload limit is 512 MB.")
+                temporary.write(chunk)
+
+        if total_bytes == 0:
+            raise HTTPException(status_code=400, detail="The selected video file is empty.")
+
+        video_info = _validate_vertical_short_video(temporary_path)
+        youtube, _ = _google_services()
+        body = {
+            "snippet": {"title": title.strip(), "description": description, "categoryId": "22"},
+            "status": {"privacyStatus": privacy_status},
+        }
+        media = MediaFileUpload(
+            str(temporary_path),
+            mimetype=file.content_type,
+            chunksize=8 * 1024 * 1024,
+            resumable=True,
+        )
+        try:
+            result = youtube.videos().insert(part="snippet,status", body=body, media_body=media).execute()
+        except HttpError as exc:
+            raise HTTPException(status_code=502, detail="YouTube could not publish this video. Check channel upload permissions and API quota.") from exc
+        video_id = result.get("id")
+        if not video_id:
+            raise HTTPException(status_code=502, detail="YouTube did not return a video ID after upload.")
+        record_youtube_upload(video_id, title.strip(), privacy_status)
+        return {
+            "uploaded": True,
+            "video_id": video_id,
+            "title": title.strip(),
+            "privacy_status": privacy_status,
+            "video": video_info,
+            "youtube_url": f"https://www.youtube.com/shorts/{video_id}",
+            "message": "Video uploaded. YouTube may take some time to finish processing it.",
+        }
+    finally:
+        if temporary_path:
+            temporary_path.unlink(missing_ok=True)
+        await file.close()
