@@ -7,7 +7,7 @@ A private, personal-use workspace to manage your YouTube channel and create vert
 - Real channel metrics after Google OAuth: subscribers, total channel views, total channel uploads, a metadata-based total Shorts scan, lifetime Shorts metrics, recent Shorts performance, top Shorts report, and recent uploads.
 - Local SQLite project and activity history.
 - Owner-only password login for private deployments.
-- YouTube upload for already-rendered videos, with Private as the recommended/default privacy selection and a confirmation before Public upload.
+- YouTube upload for already-rendered videos and direct upload from completed render jobs. Select title, description, tags, audience declaration and privacy; Private is the default, and Public requires confirmation.
 
 ## Script-to-Short pipeline
 - **Local AI director (optional):** Ollama reads your script and creates a structured scene plan. If not configured, the app clearly uses a basic rule-based storyboard.
@@ -70,6 +70,7 @@ Open `http://localhost:3000`. Set `NEXT_PUBLIC_API_BASE_URL=http://localhost:800
 - `GET /api/youtube/status`, `GET /api/youtube/connect`, `GET /api/youtube/oauth/callback`, `POST /api/youtube/disconnect`
 - `GET /api/youtube/dashboard?days=28`
 - `POST /api/youtube/upload` — upload an already rendered MP4/MOV/WebM.
+- `POST /api/youtube/upload-render/{job_id}` — upload a completed local render directly to YouTube without downloading it first.
 - `POST /api/projects/plan` — create and save a rule-based or local-Ollama storyboard.
 - `POST /api/projects/{id}/render` — queue local ComfyUI + Piper + FFmpeg rendering.
 - `GET /api/render-jobs/{id}` — progress/status.
