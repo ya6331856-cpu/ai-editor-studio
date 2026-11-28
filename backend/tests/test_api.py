@@ -32,6 +32,42 @@ def test_plan_builds_structured_scene_drafts():
     assert payload["scenes"][1]["camera_direction"].startswith("Dynamic tracking")
 
 
+def test_character_consistency_lock_is_added_to_every_scene():
+    response = client.post(
+        "/api/projects/plan",
+        json={
+            "title": "Character test",
+            "script": "The hero walks into a grand hall.\n\nThe hero turns toward the window.",
+            "characters": [{
+                "name": "KAAL",
+                "appearance": "Tall young man with sharp features and long black hair",
+                "clothing": "Black royal coat with gold trim",
+                "identifiers": "Small scar over left eyebrow",
+            }],
+        },
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["character_consistency_enabled"] is True
+    assert len(payload["scenes"]) == 2
+    for scene in payload["scenes"]:
+        assert "KAAL" in scene["visual_prompt"]
+        assert "Black royal coat" in scene["character_reference"]
+        assert "Small scar" in scene["visual_prompt"]
+
+
+def test_character_profile_rejects_missing_appearance():
+    response = client.post(
+        "/api/projects/plan",
+        json={
+            "title": "Invalid character",
+            "script": "A sufficiently long script for this request.",
+            "characters": [{"name": "KAAL", "appearance": "bad"}],
+        },
+    )
+    assert response.status_code == 422
+
+
 def test_plan_rejects_too_short_script():
     response = client.post("/api/projects/plan", json={"title": "Test", "script": "Too short"})
     assert response.status_code == 422
