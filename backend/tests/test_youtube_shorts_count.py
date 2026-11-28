@@ -138,3 +138,18 @@ def test_channel_shorts_count_scans_uploads_and_caches(monkeypatch):
     assert second == first
     assert youtube.playlist.calls == 1
     assert youtube.video.calls == 1
+
+
+def test_standard_shorts_classification_marks_missing_publish_date_unknown():
+    video = {
+        "contentDetails": {"duration": "PT15S"},
+        "fileDetails": {
+            "durationMs": "15000",
+            "videoStreams": [{"widthPixels": 720, "heightPixels": 1280, "rotation": "none"}],
+        },
+    }
+
+    classification, reason = _video_is_standard_short(video)
+
+    assert classification is None
+    assert reason == "publish_date_unavailable"
