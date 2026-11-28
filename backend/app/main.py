@@ -24,7 +24,7 @@ class ScriptPlanRequest(BaseModel):
     title: str = Field(min_length=1, max_length=180)
     script: str = Field(min_length=20, max_length=200000)
     style: str = "documentary"
-    aspect_ratio: str = "16:9"
+    aspect_ratio: str = Field(default="16:9", pattern=r"^(16:9|9:16|1:1)$")
 
 
 @app.get("/health")
