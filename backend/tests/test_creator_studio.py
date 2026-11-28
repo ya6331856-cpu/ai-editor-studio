@@ -82,3 +82,74 @@ def test_production_mode_fails_closed_without_owner_password(monkeypatch):
 
     login = client.post("/api/auth/login", json={"password": "anything-at-all"})
     assert login.status_code == 503
+
+
+def test_local_ai_mode_requires_configured_ollama(monkeypatch):
+    monkeypatch.delenv("OLLAMA_MODEL", raising=False)
+    response = client.post(
+        "/api/projects/plan",
+        json={
+            "title": "Local AI test",
+            "script": "This is long enough to pass the minimum script length validation.",
+            "use_local_ai": True,
+        },
+    )
+    assert response.status_code == 503
+    assert "OLLAMA_MODEL" in response.json()["detail"]
+
+
+def test_local_ai_director_uses_ollama_response(monkeypatch, tmp_path):
+    import json
+    from app.main import ScriptPlanRequest, create_plan
+
+    monkeypatch.setenv("STUDIO_DB_PATH", str(tmp_path / "local-ai.sqlite3"))
+    monkeypatch.setenv("OLLAMA_MODEL", "test-local-model")
+    monkeypatch.setenv("OLLAMA_BASE_URL", "http://ollama.test")
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {
+                "message": {
+                    "content": json.dumps({
+                        "scenes": [{
+                            "source_text": "The prince enters the palace.",
+                            "scene_summary": "A prince enters a royal hall.",
+                            "visual_prompt": "A cinematic vertical royal palace scene.",
+                            "camera_direction": "Slow vertical push-in.",
+                            "voiceover_text": "The prince entered the palace.",
+                            "caption_text": "The prince enters.",
+                            "sound_design": "Royal hall ambience.",
+                            "transition": "Fast cut.",
+                            "estimated_duration_seconds": 5,
+                        }]
+                    })
+                }
+            }
+
+    class FakeAsyncClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, *args, **kwargs):
+            return FakeResponse()
+
+    monkeypatch.setattr("app.main.httpx.AsyncClient", FakeAsyncClient)
+    request = ScriptPlanRequest(
+        title="Local AI test",
+        script="A prince enters the palace. The guards bow before him.",
+        use_local_ai=True,
+    )
+    result = asyncio.run(create_plan(request))
+
+    assert result["director_mode"] == "ollama_local_ai"
+    assert result["scenes"][0]["status"] == "draft_local_ai"
+    assert result["project_id"] > 0
