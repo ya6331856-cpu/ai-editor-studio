@@ -18,6 +18,6 @@ def health():
 @app.post("/api/projects/plan")
 def create_plan(request: ScriptPlanRequest):
     # Safe MVP placeholder: real AI provider integration is intentionally not enabled yet.
-    paragraphs = [p.strip() for p in request.script.split("\\n\\n") if p.strip()]
+    paragraphs = [p.strip() for p in request.script.split("\n\n") if p.strip()]
     scenes = [{"scene_number": i + 1, "source_text": part, "status": "awaiting_ai_director"} for i, part in enumerate(paragraphs)]
     return {"project_title": request.title, "style": request.style, "aspect_ratio": request.aspect_ratio, "word_count": len(request.script.split()), "scenes": scenes, "status": "draft", "message": "Draft scene segmentation created. Connect an approved AI provider to generate production-ready shot plans."}
