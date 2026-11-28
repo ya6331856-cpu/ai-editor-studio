@@ -2,16 +2,17 @@ import os
 import json
 import re
 import shutil
+from pathlib import Path
 
 import httpx
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from .auth import auth_enabled, is_authenticated, router as auth_router
-from .storage import list_activity, list_projects, save_project
+from .storage import enqueue_render_job, get_project, get_render_job, list_activity, list_projects, save_project
 from .youtube import router as youtube_router
 
 app = FastAPI(title="Personal YouTube Creator Studio API", version="0.5.0")
@@ -143,16 +144,85 @@ def health():
 @app.get("/api/studio/capabilities")
 def studio_capabilities():
     ffmpeg_path = shutil.which("ffmpeg")
+    ffprobe_path = shutil.which("ffprobe")
+    piper_command = os.getenv("PIPER_COMMAND", "piper").strip().split()
+    piper_path = shutil.which(piper_command[0]) if piper_command else None
+    piper_model_path = os.getenv("PIPER_MODEL_PATH", "").strip()
+    piper_model_ready = bool(piper_model_path and Path(piper_model_path).expanduser().is_file())
     ollama_model = os.getenv("OLLAMA_MODEL", "").strip()
     ollama_url = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").strip()
     comfyui_url = os.getenv("COMFYUI_BASE_URL", "").strip()
+    comfyui_checkpoint = os.getenv("COMFYUI_CHECKPOINT", "").strip()
+    ffmpeg_ready = bool(ffmpeg_path and ffprobe_path)
+    piper_ready = bool(piper_path and piper_model_ready)
+    comfyui_ready = bool(comfyui_url and comfyui_checkpoint)
     return {
-        "ffmpeg": {"available": bool(ffmpeg_path), "path": ffmpeg_path, "purpose": "Local MP4 assembly and captions"},
+        "ffmpeg": {"available": ffmpeg_ready, "path": ffmpeg_path, "ffprobe_available": bool(ffprobe_path), "purpose": "Local vertical MP4 assembly and captions"},
         "local_language_model": {"configured": bool(ollama_model), "model": ollama_model or None, "base_url": ollama_url, "purpose": "Local AI script understanding and scene direction"},
-        "image_workflow": {"configured": bool(comfyui_url), "endpoint_configured": bool(comfyui_url), "purpose": "Optional local image generation"},
+        "image_workflow": {"configured": comfyui_ready, "endpoint_configured": bool(comfyui_url), "checkpoint_configured": bool(comfyui_checkpoint), "purpose": "Local ComfyUI image generation"},
+        "voice": {"configured": piper_ready, "piper_available": bool(piper_path), "model_configured": piper_model_ready, "purpose": "Local Piper text-to-speech"},
+        "render_ready": bool(ffmpeg_ready and piper_ready and comfyui_ready),
         "paid_ai_services_enabled": False,
-        "message": "Only locally configured tools are detected. No paid AI provider is enabled by this endpoint.",
+        "message": "The render worker uses local ComfyUI, Piper and FFmpeg. No paid AI provider is enabled.",
     }
+
+
+@app.get("/api/projects/{project_id}")
+def project_detail(project_id: int):
+    project = get_project(project_id)
+    if not project:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404, detail="Project not found.")
+    return project
+
+
+@app.post("/api/projects/{project_id}/render")
+def queue_project_render(project_id: int):
+    project = get_project(project_id)
+    if not project:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404, detail="Project not found.")
+    capabilities = studio_capabilities()
+    if not capabilities["render_ready"]:
+        from fastapi import HTTPException
+        raise HTTPException(
+            status_code=503,
+            detail="Local rendering is not ready. Configure FFmpeg, ffprobe, ComfyUI plus COMFYUI_CHECKPOINT, and Piper plus PIPER_MODEL_PATH.",
+        )
+    try:
+        job_id = enqueue_render_job(project_id)
+    except ValueError as exc:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    job = get_render_job(job_id)
+    return {"job": job, "message": "Render job queued. Start the local worker with python -m worker.run from the backend folder if it is not already running."}
+
+
+@app.get("/api/render-jobs/{job_id}")
+def render_job_status(job_id: int):
+    job = get_render_job(job_id)
+    if not job:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404, detail="Render job not found.")
+    return {"job": job}
+
+
+@app.get("/api/render-jobs/{job_id}/download")
+def download_rendered_video(job_id: int):
+    job = get_render_job(job_id)
+    if not job:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404, detail="Render job not found.")
+    if job.get("status") != "completed" or not job.get("output_path"):
+        from fastapi import HTTPException
+        raise HTTPException(status_code=409, detail="The final video is not ready yet.")
+    render_root = Path(os.getenv("STUDIO_RENDER_DIR", "backend/data/renders")).expanduser().resolve()
+    output_path = Path(job["output_path"]).resolve()
+    if render_root not in output_path.parents or not output_path.is_file():
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404, detail="Rendered video file is missing.")
+    safe_name = f"short-{job['project_id']}-{job_id}.mp4"
+    return FileResponse(output_path, media_type="video/mp4", filename=safe_name)
 
 
 @app.get("/api/projects")
