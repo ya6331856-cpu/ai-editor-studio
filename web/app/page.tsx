@@ -87,10 +87,20 @@ type ActivityEvent = {
   created_at: string;
 };
 type Capabilities = {
-  ffmpeg: { available: boolean; path?: string | null };
-  local_language_model: { configured: boolean; model?: string | null };
-  image_workflow: { configured: boolean; endpoint_configured: boolean };
+  ffmpeg: { available: boolean; path?: string | null; ffprobe_available?: boolean };
+  local_language_model: { configured: boolean; model?: string | null; base_url?: string };
+  image_workflow: { configured: boolean; endpoint_configured: boolean; checkpoint_configured?: boolean };
+  voice?: { configured: boolean; piper_available?: boolean; model_configured?: boolean };
+  render_ready?: boolean;
   paid_ai_services_enabled: boolean;
+};
+type RenderJob = {
+  id: number;
+  project_id: number;
+  status: 'queued' | 'running' | 'completed' | 'failed';
+  progress: number;
+  current_step: string;
+  error_message?: string | null;
 };
 
 const fmt = (value?: number | null) => new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(Number(value || 0));
@@ -127,6 +137,8 @@ export default function Home() {
   const [uploadPrivacy, setUploadPrivacy] = useState('private');
   const [uploading, setUploading] = useState(false);
   const [plan, setPlan] = useState<any>(null);
+  const [renderJob, setRenderJob] = useState<RenderJob | null>(null);
+  const [rendering, setRendering] = useState(false);
   const words = script.trim() ? script.trim().split(/\s+/).length : 0;
 
   const loadStatus = useCallback(async () => {
@@ -199,6 +211,28 @@ export default function Home() {
     if (params.get('youtube') === 'denied') setError('YouTube connection was cancelled.');
     refreshAll();
   }, [refreshAll]);
+
+  useEffect(() => {
+    if (!renderJob || renderJob.status === 'completed' || renderJob.status === 'failed') return;
+    const timer = window.setInterval(async () => {
+      try {
+        const response = await apiFetch(`/api/render-jobs/${renderJob.id}`, { cache: 'no-store' });
+        if (!response.ok) return;
+        const data = await response.json();
+        setRenderJob(data.job);
+        if (data.job.status === 'completed') {
+          setNotice('Your vertical MP4 is ready to download.');
+          await Promise.all([loadProjects(), loadActivity()]);
+        } else if (data.job.status === 'failed') {
+          setError(data.job.error_message || 'Local video rendering failed.');
+        }
+      } catch {
+        // Keep the last known render status and retry on the next poll.
+      }
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [renderJob?.id, renderJob?.status, loadProjects, loadActivity]);
+
 
   async function loginToStudio(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -286,6 +320,23 @@ export default function Home() {
       setError(err instanceof Error ? err.message : 'Unable to reach the studio backend.');
     } finally {
       setPlanning(false);
+    }
+  }
+
+  async function queueRender() {
+    if (!plan?.project_id) return;
+    setRendering(true);
+    setError('');
+    try {
+      const response = await apiFetch(`/api/projects/${plan.project_id}/render`, { method: 'POST' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || 'Could not queue the local render job.');
+      setRenderJob(data.job);
+      setNotice('Local AI image, narration and video-render job queued.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not queue the video render.');
+    } finally {
+      setRendering(false);
     }
   }
 
@@ -442,6 +493,18 @@ export default function Home() {
         </aside>
       </div>
       {plan && <section className="panel storyboard-panel"><div className="panel-heading"><div><span className="eyebrow">SAVED PROJECT #{plan.project_id}</span><h2>{plan.project_title} · {plan.scenes.length} scenes</h2></div><span className="state-pill">{plan.total_estimated_duration_seconds}s estimated</span></div><p className="metric-note">{plan.message}</p>
+        <div className="render-action-panel">
+          <div><b>Generate the video on your own machine</b><small>Uses ComfyUI for scene images, Piper for voice and FFmpeg for a vertical MP4. No paid AI provider is used.</small></div>
+          {capabilities?.render_ready ? <button className="primary-btn" disabled={rendering || renderJob?.status === 'queued' || renderJob?.status === 'running'} onClick={queueRender}>{rendering ? 'Queueing…' : 'Generate & render MP4'} <Video size={15}/></button> : <span className="state-pill">Local tools not ready</span>}
+        </div>
+        {!capabilities?.render_ready && <p className="metric-note">To enable video rendering, install FFmpeg/ffprobe, ComfyUI with a checkpoint model, and Piper with a voice model. Start the local worker using python -m worker.run in the backend folder.</p>}
+        {renderJob && <div className="render-job-card">
+          <div className="render-job-heading"><b>Render job #{renderJob.id}</b><span className={renderJob.status === 'completed' ? 'state-pill good' : 'state-pill'}>{renderJob.status}</span></div>
+          <div className="render-progress"><i style={{width: `${Math.max(0, Math.min(100, renderJob.progress))}%`}}/></div>
+          <div className="render-job-meta"><span>{renderJob.current_step}</span><b>{renderJob.progress}%</b></div>
+          {renderJob.status === 'completed' && <a className="primary-btn" href={`${API_BASE}/api/render-jobs/${renderJob.id}/download`}>Download final MP4 <Upload size={15}/></a>}
+          {renderJob.status === 'failed' && <p className="inline-error"><AlertCircle size={14}/>{renderJob.error_message || 'Rendering failed. Check local tool configuration.'}</p>}
+        </div>}
         {plan.shorts_duration_check !== 'within_60_seconds' && <div className="inline-error"><AlertCircle size={15}/>This storyboard is estimated above 60 seconds. Shorten or split the script into multiple Shorts.</div>}
         <div className="scene-grid">{plan.scenes.map((scene: any) => <article className="scene-card" key={scene.scene_number}><div className="scene-top"><b>SCENE {String(scene.scene_number).padStart(2, '0')}</b><span>{scene.estimated_duration_seconds}s</span></div><p>{scene.source_text}</p><small>CAMERA</small><span>{scene.camera_direction}</span><small>VISUAL PROMPT</small><span>{scene.visual_prompt}</span><small>VOICE / CAPTION</small><span>{scene.caption_text}</span></article>)}</div>
       </section>}
