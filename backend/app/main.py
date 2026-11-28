@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from .auth import auth_enabled, is_authenticated, router as auth_router
-from .storage import enqueue_render_job, get_project, get_render_job, list_activity, list_projects, save_project
+from .storage import enqueue_render_job, get_project, get_render_job, list_activity, list_projects, render_directory, save_project
 from .youtube import router as youtube_router
 
 app = FastAPI(title="Personal YouTube Creator Studio API", version="0.5.0")
@@ -216,7 +216,7 @@ def download_rendered_video(job_id: int):
     if job.get("status") != "completed" or not job.get("output_path"):
         from fastapi import HTTPException
         raise HTTPException(status_code=409, detail="The final video is not ready yet.")
-    render_root = Path(os.getenv("STUDIO_RENDER_DIR", "backend/data/renders")).expanduser().resolve()
+    render_root = render_directory()
     output_path = Path(job["output_path"]).resolve()
     if render_root not in output_path.parents or not output_path.is_file():
         from fastapi import HTTPException
