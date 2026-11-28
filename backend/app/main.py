@@ -2,6 +2,7 @@ import os
 import json
 import re
 import shutil
+import shlex
 from pathlib import Path
 
 import httpx
@@ -146,10 +147,19 @@ def health():
 
 @app.get("/api/studio/capabilities")
 def studio_capabilities():
-    ffmpeg_path = shutil.which("ffmpeg")
-    ffprobe_path = shutil.which("ffprobe")
-    piper_command = os.getenv("PIPER_COMMAND", "piper").strip().split()
-    piper_path = shutil.which(piper_command[0]) if piper_command else None
+    def find_local_executable(configured: str) -> str | None:
+        pieces = shlex.split(configured.strip())
+        if not pieces:
+            return None
+        candidate = pieces[0]
+        found = shutil.which(candidate)
+        if found:
+            return found
+        return candidate if Path(candidate).expanduser().is_file() else None
+
+    ffmpeg_path = find_local_executable(os.getenv("FFMPEG_COMMAND", "ffmpeg"))
+    ffprobe_path = find_local_executable(os.getenv("FFPROBE_COMMAND", "ffprobe"))
+    piper_path = find_local_executable(os.getenv("PIPER_COMMAND", "piper"))
     piper_model_path = os.getenv("PIPER_MODEL_PATH", "").strip()
     piper_model_ready = bool(piper_model_path and Path(piper_model_path).expanduser().is_file())
     ollama_model = os.getenv("OLLAMA_MODEL", "").strip()
