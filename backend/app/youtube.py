@@ -2,6 +2,9 @@ import hashlib
 import hmac
 import json
 import os
+import shutil
+import subprocess
+import tempfile
 import secrets
 import time
 from datetime import date, timedelta
@@ -407,6 +410,54 @@ def youtube_dashboard(days: int = Query(default=28, ge=7, le=365)):
         raise HTTPException(status_code=502, detail="YouTube returned an error while loading channel analytics. Check API access and try again.") from exc
 
 
+def _validate_vertical_short_video(content: bytes, original_filename: str | None) -> dict[str, Any]:
+    configured = os.getenv("FFPROBE_COMMAND", "ffprobe").strip()
+    executable = shutil.which(configured) or (configured if Path(configured).is_file() else None)
+    if not executable:
+        raise HTTPException(status_code=503, detail="FFprobe is required to verify that the upload is a vertical Short. Install FFmpeg/FFprobe first.")
+    suffix = Path(original_filename or "short.mp4").suffix or ".mp4"
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as temporary:
+            temporary.write(content)
+            temporary_path = Path(temporary.name)
+        result = subprocess.run(
+            [
+                executable,
+                "-v", "error",
+                "-show_entries", "stream=codec_type,width,height",
+                "-show_entries", "format=duration",
+                "-of", "json",
+                str(temporary_path),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        if result.returncode != 0:
+            raise HTTPException(status_code=422, detail="FFprobe could not read this video file.")
+        probe = json.loads(result.stdout or "{}")
+        video_stream = next((stream for stream in probe.get("streams", []) if stream.get("codec_type") == "video"), None)
+        if not video_stream:
+            raise HTTPException(status_code=422, detail="The file does not contain a video stream.")
+        width = int(video_stream.get("width") or 0)
+        height = int(video_stream.get("height") or 0)
+        duration = float(probe.get("format", {}).get("duration") or 0)
+        if width <= 0 or height <= width:
+            raise HTTPException(status_code=422, detail="This upload must be portrait/vertical (height greater than width) to be counted as a Short.")
+        if duration <= 0 or duration > 60:
+            raise HTTPException(status_code=422, detail=f"This studio currently accepts Shorts up to 60 seconds. Detected duration: {duration:.1f} seconds.")
+        return {"width": width, "height": height, "duration_seconds": duration}
+    except HTTPException:
+        raise
+    except (ValueError, KeyError, OSError, subprocess.TimeoutExpired, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=422, detail="Could not validate the selected video. Export a standard vertical MP4 and try again.") from exc
+    finally:
+        if temporary_path:
+            temporary_path.unlink(missing_ok=True)
+
+
 @router.post("/upload")
 async def youtube_upload(
     file: UploadFile = File(...),
@@ -423,6 +474,7 @@ async def youtube_upload(
         raise HTTPException(status_code=400, detail="The selected video file is empty.")
     if len(content) > 512 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="This personal studio upload limit is 512 MB.")
+    video_info = _validate_vertical_short_video(content, file.filename)
     youtube, _ = _google_services()
     body = {
         "snippet": {"title": title.strip(), "description": description, "categoryId": "22"},
@@ -447,6 +499,7 @@ async def youtube_upload(
         "video_id": video_id,
         "title": title.strip(),
         "privacy_status": privacy_status,
+        "video": video_info,
         "youtube_url": f"https://www.youtube.com/shorts/{video_id}",
         "message": "Video uploaded. YouTube may take some time to finish processing it.",
     }
