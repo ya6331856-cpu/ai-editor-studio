@@ -204,3 +204,11 @@ h1{font:800 clamp(27px,3vw,37px) Manrope;letter-spacing:-1.5px;margin:9px 0 6px}
 .login-card input:focus{border-color:#8e7cf0}
 .login-card .primary-btn{margin-top:15px}
 .login-card>small{display:block;color:var(--muted-2);font-size:8px;line-height:1.6;margin-top:20px}
+
+.local-ai-toggle{margin-top:15px;padding:13px;border:1px solid #3b355a;border-radius:10px;background:#221e38aa}
+.local-ai-toggle .toggle-line{display:flex;align-items:flex-start;gap:10px;margin:0;cursor:pointer}
+.local-ai-toggle input[type=checkbox]{width:16px;height:16px;margin:2px 0 0;accent-color:#9c8cff;flex-shrink:0}
+.local-ai-toggle .toggle-line span{display:flex;flex-direction:column;gap:4px}
+.local-ai-toggle .toggle-line b{font-size:10px;color:#e9e4ff;letter-spacing:0}
+.local-ai-toggle .toggle-line small,.local-ai-help{font-size:8px;line-height:1.5;color:var(--muted);letter-spacing:0}
+.local-ai-help{display:block;margin:8px 0 0 26px}
