@@ -17,6 +17,17 @@ def database_path() -> Path:
     return path
 
 
+def render_directory() -> Path:
+    configured = os.getenv("STUDIO_RENDER_DIR")
+    path = Path(configured).expanduser() if configured else Path(__file__).resolve().parent.parent / "data" / "renders"
+    path.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        path.chmod(0o700)
+    except OSError:
+        pass
+    return path.resolve()
+
+
 def connect() -> sqlite3.Connection:
     connection = sqlite3.connect(database_path(), timeout=30)
     connection.row_factory = sqlite3.Row
