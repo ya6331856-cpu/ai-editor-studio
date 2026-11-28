@@ -292,6 +292,7 @@ export default function Home() {
     setError('');
     setNotice('');
     setPlan(null);
+    setRenderJob(null);
     try {
       const response = await apiFetch('/api/projects/plan', {
         method: 'POST',
@@ -485,11 +486,11 @@ export default function Home() {
         <aside className="panel pipeline-panel"><span className="eyebrow">AUTOMATION PIPELINE</span><h2>From script to screen</h2>
           <PipelineStep number="01" title="Script director" detail="Split story into scenes and visual instructions" active/>
           <PipelineStep number="02" title="Character reference" detail="Preserve recurring character appearance"/>
-          <PipelineStep number="03" title="AI visuals & motion" detail="Create scene images or video clips"/>
-          <PipelineStep number="04" title="Voice & sound" detail="Narration, music and sound effects"/>
-          <PipelineStep number="05" title="Auto edit & render" detail="Captions, transitions and vertical MP4"/>
-          <PipelineStep number="06" title="YouTube upload" detail="Metadata, privacy and publishing"/>
-          <div className="pipeline-warning"><AlertCircle size={15}/> Steps 03–06 are not connected yet. This build creates and saves the storyboard only; no finished MP4 is claimed.</div>
+          <PipelineStep number="03" title="AI scene images" detail="ComfyUI creates vertical scene stills"/>
+          <PipelineStep number="04" title="Voice-over" detail="Piper generates narration from each scene"/>
+          <PipelineStep number="05" title="Auto edit & render" detail="FFmpeg assembles MP4 and burns captions"/>
+          <PipelineStep number="06" title="YouTube upload" detail="Upload a finished MP4 after channel approval"/>
+          <div className="pipeline-warning"><AlertCircle size={15}/> Local rendering needs your ComfyUI, Piper, FFmpeg and worker setup. Full-motion AI clips, music/SFX and exact image-reference character locking are still pending.</div>
         </aside>
       </div>
       {plan && <section className="panel storyboard-panel"><div className="panel-heading"><div><span className="eyebrow">SAVED PROJECT #{plan.project_id}</span><h2>{plan.project_title} · {plan.scenes.length} scenes</h2></div><span className="state-pill">{plan.total_estimated_duration_seconds}s estimated</span></div><p className="metric-note">{plan.message}</p>
