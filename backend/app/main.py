@@ -200,6 +200,11 @@ def queue_project_render(project_id: int):
     if not project:
         from fastapi import HTTPException
         raise HTTPException(status_code=404, detail="Project not found.")
+    storyboard = project.get("storyboard", {})
+    estimated_seconds = int(storyboard.get("total_estimated_duration_seconds", 0))
+    if estimated_seconds > 180:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=422, detail="This storyboard is estimated above three minutes. Shorten the script or split it into multiple Shorts.")
     capabilities = studio_capabilities()
     if not capabilities["render_ready"]:
         from fastapi import HTTPException
