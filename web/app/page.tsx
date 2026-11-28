@@ -120,6 +120,7 @@ export default function Home() {
   const [characterClothing, setCharacterClothing] = useState('');
   const [characterIdentifiers, setCharacterIdentifiers] = useState('');
   const [planning, setPlanning] = useState(false);
+  const [useLocalAI, setUseLocalAI] = useState<boolean | null>(null);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadTitle, setUploadTitle] = useState('');
   const [uploadDescription, setUploadDescription] = useState('');
@@ -154,7 +155,11 @@ export default function Home() {
 
   const loadCapabilities = useCallback(async () => {
     const response = await apiFetch('/api/studio/capabilities', { cache: 'no-store' });
-    if (response.ok) setCapabilities(await response.json());
+    if (response.ok) {
+      const data = await response.json();
+      setCapabilities(data);
+      setUseLocalAI(current => current === null ? Boolean(data.local_language_model?.configured) : current);
+    }
   }, []);
 
   const loadDashboard = useCallback(async () => {
@@ -262,6 +267,7 @@ export default function Home() {
           script,
           style: style.toLowerCase(),
           aspect_ratio: '9:16',
+          use_local_ai: Boolean(useLocalAI),
           characters: characterName.trim() ? [{
             name: characterName.trim(),
             appearance: characterAppearance || 'Appearance details to be completed',
@@ -273,7 +279,7 @@ export default function Home() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail?.[0]?.msg || data.detail || 'Could not create the storyboard.');
       setPlan(data);
-      setNotice('Storyboard saved to your local Creator Studio activity. Actual AI media generation and MP4 rendering are the next build stage.');
+      setNotice(data.director_mode === 'ollama_local_ai' ? 'Your local AI generated the storyboard and saved it to your studio.' : 'Storyboard saved. This is a rule-based preview; enable Local AI in the form after configuring Ollama.');
       await loadProjects();
       await loadActivity();
     } catch (err) {
@@ -415,12 +421,15 @@ export default function Home() {
             <label>PERMANENT CLOTHING</label><input value={characterClothing} onChange={e => setCharacterClothing(e.target.value)} placeholder="Black royal coat with gold trim"/>
             <label>UNIQUE IDENTIFIERS</label><input value={characterIdentifiers} onChange={e => setCharacterIdentifiers(e.target.value)} placeholder="Scar over left eyebrow, silver ring"/>
           </div>
+          <div className="local-ai-toggle">
+            <label className="toggle-line"><input type="checkbox" checked={Boolean(useLocalAI)} disabled={!capabilities?.local_language_model.configured} onChange={event => setUseLocalAI(event.target.checked)}/><span><b>Use my local AI director (Ollama)</b><small>{capabilities?.local_language_model.configured ? `Model detected: ${capabilities.local_language_model.model}. Runs on your configured machine; no paid AI API.` : 'Not configured. Install Ollama, download a model, then set OLLAMA_MODEL in the backend environment.'}</small></span></label>
+            {!capabilities?.local_language_model.configured && <small className="local-ai-help">Until a local model is configured, the storyboard uses basic rule-based planning.</small>}
+          </div>
           <label>COMPLETE SCRIPT</label><textarea className="script-input" value={script} onChange={e => setScript(e.target.value)} placeholder="Paste your full YouTube Shorts script here..."/>
           <div className="script-meta"><span>{fmt(words)} words</span><span>Suggested duration: 30–60 seconds</span></div>
           <button className="primary-btn wide" disabled={planning} onClick={createStoryboard}><WandSparkles size={16}/>{planning ? 'Building storyboard…' : 'Save script & build storyboard'}<ArrowUpRight size={15}/></button>
           {notice && activePage === 'studio' && <div className="inline-success"><CheckCircle2 size={15}/>{notice}</div>}
           {error && <div className="inline-error"><AlertCircle size={15}/>{error}</div>}
-          {notice && <div className="inline-success"><CheckCircle2 size={15}/>{notice}</div>}
         </section>
         <aside className="panel pipeline-panel"><span className="eyebrow">AUTOMATION PIPELINE</span><h2>From script to screen</h2>
           <PipelineStep number="01" title="Script director" detail="Split story into scenes and visual instructions" active/>
