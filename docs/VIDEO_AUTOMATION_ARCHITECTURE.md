@@ -1,52 +1,61 @@
 # Personal YouTube Creator Studio — Architecture
 
 ## Product goal
-A private production workspace for one creator. It combines a personal YouTube channel dashboard with an AI-assisted Shorts production pipeline. It is not a SaaS for external users.
+A private production workspace for one creator. It combines a personal YouTube channel dashboard with a local AI-assisted Shorts production pipeline. It is not a public SaaS product.
 
-## Main modules
-- **Creator overview:** linked channel summary, total channel views, subscribers, uploads, lifetime Shorts metrics, and recent activity.
-- **My Shorts:** top Shorts returned by YouTube Analytics, latest channel uploads, and a manual finished-video upload form.
-- **Analytics:** daily Shorts views, engaged views, likes, comments and shares for a selected reporting window.
-- **AI Video Studio:** script input, recurring-character description, storyboard preview, and saved project history.
-- **Activity History:** local record of saved storyboards and videos uploaded through this studio.
-- **Settings:** Google connection status, local tool capability detection, and private-use notes.
+## Dashboard modules
+- **Overview:** linked channel metrics, Short counts tracked by this Studio, total channel views, subscribers and recent uploads.
+- **My Shorts:** Analytics top-Shorts report, latest channel videos and a manual upload control for finished videos.
+- **Analytics:** Shorts views, engaged views, likes, comments, shares, watch time and daily trends.
+- **AI Video Studio:** script, recurring character description, storyboard, local render queue and MP4 download.
+- **Activity History:** saved scripts/storyboards, render jobs and uploads made through this Studio.
+- **Settings:** OAuth status, password/session privacy and detected local generation tools.
 
 ## Architecture
-- `web/`: Next.js private-use creator dashboard.
-- `backend/`: FastAPI, YouTube API adapter, encrypted OAuth token store, owner password gate, and local SQLite project/activity database.
-- `backend/app/storage.py`: private SQLite activity and project persistence.
-- `backend/app/youtube.py`: Google OAuth, YouTube channel data, Shorts Analytics and upload endpoints.
-- `backend/app/auth.py`: optional owner-only password login and signed HttpOnly session cookie.
-- Future `worker/`: local/self-hosted worker for FFmpeg rendering and media generation.
+- `web/`: Next.js creator dashboard.
+- `backend/`: FastAPI API, OAuth integrations, encrypted token storage, owner-password gate and local SQLite project/job database.
+- `backend/app/storage.py`: private projects, activity history, and render job queue.
+- `backend/app/youtube.py`: Google OAuth, channel data, Shorts Analytics and upload.
+- `backend/app/auth.py`: optional owner password and signed HttpOnly session cookie; production fails closed if password is missing.
+- `backend/worker/`: local ComfyUI + Piper + FFmpeg worker.
 
-## Current data pipeline
-1. Owner enters a script; FastAPI creates a deterministic Shorts storyboard, estimates scene durations, and stores the project locally.
-2. Project/activity APIs populate the personal dashboard.
-3. Owner connects Google using OAuth. Tokens are encrypted with a Fernet key and stored on the backend host.
-4. YouTube Data API reads channel totals and latest uploads. YouTube Analytics separates Shorts from other content and reports views, engaged views, likes, comments, shares and watch time.
-5. Owner can upload a pre-rendered video file. Upload privacy defaults to Private; Public requires an explicit confirmation in the UI.
+## Local AI production flow
+1. Owner submits a script and optional recurring-character description.
+2. The storyboard is planned by local Ollama when explicitly enabled and configured; otherwise a basic deterministic storyboard preview is created.
+3. The project and storyboard are saved into the private local SQLite database.
+4. Owner queues a render. A separate worker claims the job from the SQLite queue.
+5. ComfyUI receives one scene prompt at a time and produces vertical scene stills.
+6. Piper synthesizes each scene's narration to WAV using the configured local voice.
+7. FFmpeg turns each image/audio pair into a 1080×1920 MP4 scene, joins clips, and burns captions into the final MP4.
+8. The dashboard tracks progress and offers the MP4 for download.
+9. Owner may upload a finished MP4 to YouTube using OAuth; default privacy is Private, with a confirmation before Public publishing.
 
-## Important implementation gap
-This milestone does **not** generate actual visual assets or finished videos. The current storyboard is rule-based. FFmpeg, Ollama and ComfyUI are detected only; no calls to them are wired into the render or generation workflow yet. Character consistency is currently text-prompt consistency only, not image-level identity locking. The YouTube upload form uploads an existing MP4/MOV/WebM; it is not yet an automatic final render-and-publish pipeline.
+## Honest current renderer scope
+The first working renderer is an **AI-image-based** Shorts creator, not a generative-video model. It does not yet create full motion video clips, reference-image identity locking, music beds, sound effects, or custom transitions. Character consistency is textual prompt guidance only. These are later enhancements.
 
-## Security and privacy
-- Set `STUDIO_ACCESS_PASSWORD` and `STUDIO_SESSION_SECRET` before exposing any backend to the internet.
-- Keep `CORS_ORIGINS` restricted to exact trusted frontend origins; enable credentials only with explicit origins.
-- Set `STUDIO_COOKIE_SECURE=true` when serving the frontend/backend across HTTPS origins.
-- Keep Google client secrets, the Fernet encryption key, session secret, password, local DB and encrypted OAuth token off Git.
-- OAuth callback and login/status endpoints are public by design; protected API routes require the signed owner session when the password gate is enabled.
-- YouTube OAuth grants only channel read, Analytics read and upload permissions. The owner can disconnect the local token.
-- Never show synthetic analytics; before OAuth, display “Not connected”.
-- No paid AI provider is enabled. Local tooling is preferred.
-- Any future paid service needs a clearly displayed estimate and explicit owner approval.
-- Publishing defaults to Private, and the UI asks before a Public upload.
+## Local infrastructure
+The worker must run on the same machine/server that can access:
+- ComfyUI API (default `http://127.0.0.1:8188`), a compatible checkpoint model and enough disk/GPU resources.
+- Piper TTS executable and selected ONNX voice file.
+- FFmpeg and FFprobe with H.264/AAC support and the subtitles/libass filter.
+- Optional Ollama server/model for semantic script direction.
 
-## Roadmap
-1. Validate Creator Dashboard, OAuth/analytics and owner-only access in a private environment.
-2. Build local background rendering with FFmpeg: assemble supplied stills/audio, subtitles and sound into a vertical MP4.
-3. Connect local AI components (Ollama for script direction; ComfyUI or another user-installed local image workflow) behind testable provider adapters.
-4. Add local TTS, sound/music selection, asset/reference-image management and scene retries.
-5. Join the full local generation-to-render pipeline, run quality checks, and produce a reviewable finished MP4.
-6. Connect rendered output to YouTube upload, keeping Private as the default and maintaining the final confirmation gate.
+Vercel serverless functions are not used for long-running image generation/rendering. The dashboard can be hosted separately, but the browser must reach a protected API and the local worker must stay online. Local generation from an Android browser alone is not assumed to be supported.
 
-A fully automatic Shorts system needs the local worker and actual AI media providers; this branch is laying down the dashboard, data and integration foundations first.
+## YouTube data limitations
+The dashboard distinguishes total channel uploads from Shorts uploaded through this Studio. The YouTube Analytics top-video report is requested with a maximum of 200 rows; it may not cover every historical Short on a very large channel. Do not claim the top-200 report is an exact count of every historical Short. Pre-OAuth analytics display as unavailable, not synthetic values. Shorts views and engaged views are different metrics.
+
+## Security
+- Set `STUDIO_ACCESS_PASSWORD` and `STUDIO_SESSION_SECRET` before public hosting. In production set `APP_ENV=production`, which blocks protected APIs if the owner password is not configured.
+- Keep `CORS_ORIGINS` restricted to exact frontend origins and use HTTPS with secure cookies for cross-site production deployments.
+- Keep Google client secrets, encryption keys, studio password, session secret, local SQLite database, and encrypted token files off Git.
+- OAuth grants YouTube read, Analytics read and upload scopes. The owner can disconnect the local token.
+- Public publishing asks for confirmation. No automatic public upload is enabled.
+- No paid AI provider is enabled; the media generation pipeline uses local tools and requires no paid AI API.
+- The local database is owner-private but currently uses a single local SQLite file, not an encrypted hosted database. Keep its storage disk private and backed up.
+
+## Current milestones
+- Creator dashboard, personal project/activity history and OAuth/Analytics/upload foundation: implemented; needs environment setup and live account verification.
+- Local Ollama script director: implemented; requires installed Ollama model.
+- Local ComfyUI image + Piper voice + FFmpeg MP4 worker: implemented in code; requires local tools/models and real-machine testing.
+- Full-motion AI video, character reference image locking, music/SFX, editor timeline and unattended upload: not yet implemented.
