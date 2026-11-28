@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from .auth import auth_enabled, is_authenticated, router as auth_router
 from .storage import enqueue_render_job, get_project, get_render_job, list_activity, list_projects, render_directory, save_project
 from .youtube import router as youtube_router
+from .cloud_jobs import estimate_cloud_cost, evaluate_cloud_cost
 
 app = FastAPI(title="Personal YouTube Creator Studio API", version="0.5.0")
 allowed_origins = [origin.strip() for origin in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",") if origin.strip()]
@@ -46,6 +47,13 @@ async def owner_access_gate(request: Request, call_next):
     if not is_authenticated(request.cookies.get("studio_session")):
         return JSONResponse(status_code=401, content={"detail": "Enter your private Creator Studio password to continue."})
     return await call_next(request)
+
+
+class CloudCostPreviewRequest(BaseModel):
+    gpu_seconds: int = Field(ge=0, le=3600)
+    gpu_rate_paise_per_hour: int = Field(ge=0, le=10000000)
+    storage_egress_paise: int = Field(default=0, ge=0, le=10000000)
+    retry_reserve_paise: int = Field(default=0, ge=0, le=10000000)
 
 
 class CharacterProfile(BaseModel):
@@ -181,6 +189,8 @@ def studio_capabilities():
         "voice": {"configured": piper_ready, "piper_available": bool(piper_path), "model_configured": piper_model_ready, "purpose": "Local Piper text-to-speech"},
         "render_ready": bool(ffmpeg_ready and piper_ready and comfyui_ready),
         "paid_ai_services_enabled": False,
+        "cloud_job_contract_available": True,
+        "cloud_worker_connected": False,
         "message": "The render worker uses local ComfyUI, Piper and FFmpeg. No paid AI provider is enabled.",
     }
 
@@ -246,6 +256,24 @@ def download_rendered_video(job_id: int):
         raise HTTPException(status_code=404, detail="Rendered video file is missing.")
     safe_name = f"short-{job['project_id']}-{job_id}.mp4"
     return FileResponse(output_path, media_type="video/mp4", filename=safe_name)
+
+
+@app.post("/api/cloud-render/cost-preview")
+def cloud_render_cost_preview(request: CloudCostPreviewRequest):
+    """Preview a cloud render cost; this endpoint never starts or provisions a paid job."""
+    estimate = estimate_cloud_cost(
+        gpu_seconds=request.gpu_seconds,
+        gpu_rate_paise_per_hour=request.gpu_rate_paise_per_hour,
+        storage_egress_paise=request.storage_egress_paise,
+        retry_reserve_paise=request.retry_reserve_paise,
+    )
+    decision = evaluate_cloud_cost(estimate, job_approved=False)
+    return {
+        "estimate": estimate.model_dump(),
+        "decision": decision.model_dump(),
+        "currency": "INR",
+        "note": "Preview only. No provider is connected and no paid GPU job is started.",
+    }
 
 
 @app.get("/api/projects")
