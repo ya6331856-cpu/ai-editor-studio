@@ -38,6 +38,9 @@ type DashboardData = {
     subscriber_count_hidden: boolean;
     channel_total_views: number;
     channel_total_uploads: number;
+    total_channel_shorts: number;
+    shorts_count_is_complete: boolean;
+    shorts_count_note: string;
   };
   shorts: {
     lifetime: Record<string, number>;
@@ -418,6 +421,7 @@ export default function Home() {
     return <>
       <div className="welcome-row"><div><span className="eyebrow"><Sparkles size={13}/> YOUR PERSONAL CREATOR WORKSPACE</span><h1>Welcome back, Yasir.</h1><p>Your YouTube performance and AI video production, together in one place.</p></div><button className="primary-btn" onClick={() => setActivePage('studio')}><Plus size={16}/> Create a Short</button></div>
       <div className="metric-grid">
+        <MetricCard label="SHORTS ON CHANNEL" value={d ? fmt(d.channel.total_channel_shorts) : '—'} sub={d ? (d.channel.shorts_count_is_complete ? 'Metadata scan complete' : 'At least this many identified') : 'Connect YouTube for channel totals'} icon={Film}/>
         <MetricCard label="SHORTS UPLOADED VIA STUDIO" value={fmt(d?.personal_studio.shorts_uploaded_via_studio)} sub="Tracked uploads from this platform" icon={Upload}/>
         <MetricCard label="CHANNEL TOTAL VIEWS" value={d ? fmt(d.channel.channel_total_views) : '—'} sub="All channel content" icon={Eye}/>
         <MetricCard label="SUBSCRIBERS" value={d ? (d.channel.subscriber_count_hidden ? 'Hidden' : fmt(d.channel.subscriber_count)) : '—'} sub="Current channel count" icon={Users}/>
@@ -442,6 +446,8 @@ export default function Home() {
             <div className="quick-stat"><span>Projects created</span><b>{fmt(d.personal_studio.projects_created)}</b></div>
             <div className="quick-stat"><span>Shorts published from studio</span><b>{fmt(d.personal_studio.shorts_uploaded_via_studio)}</b></div>
             <div className="quick-stat"><span>Total channel uploads</span><b>{fmt(d.channel.channel_total_uploads)}</b></div>
+            <div className="quick-stat"><span>Shorts identified on channel</span><b>{fmt(d.channel.total_channel_shorts)}</b></div>
+            <p className="metric-note">{d.channel.shorts_count_note}</p>
             <button className="secondary-btn full" onClick={() => setActivePage('activity')}>Open activity history</button>
           </section>
         </div>
@@ -520,10 +526,12 @@ export default function Home() {
   function ShortsPage() {
     const shorts = dashboard?.shorts.top_videos || [];
     return <div className="page-stack"><div className="page-intro"><span className="eyebrow"><Film size={13}/> PUBLISHED CONTENT</span><h1>My Shorts</h1><p>Short-form videos identified in YouTube Analytics, plus Shorts published directly through this studio.</p></div>
-      <div className="metric-grid two">
-        <MetricCard label="UPLOADED VIA THIS STUDIO" value={fmt(dashboard?.personal_studio.shorts_uploaded_via_studio)} sub="Exact local upload history" icon={Upload}/>
-        <MetricCard label="SHORTS IN YOUTUBE TOP REPORT" value={fmt(dashboard?.shorts.shorts_in_top_report)} sub="Analytics report returns up to 200 top videos" icon={ListVideo}/>
+      <div className="metric-grid three">
+        <MetricCard label="SHORTS ON CHANNEL" value={fmt(dashboard?.channel.total_channel_shorts)} sub={dashboard?.channel.shorts_count_is_complete ? 'Metadata scan complete' : 'At least this many identified'} icon={Film}/>
+        <MetricCard label="UPLOADED VIA THIS STUDIO" value={fmt(dashboard?.personal_studio.shorts_uploaded_via_studio)} sub="Tracked uploads from this platform" icon={Upload}/>
+        <MetricCard label="SHORTS IN TOP REPORT" value={fmt(dashboard?.shorts.shorts_in_top_report)} sub="Top-performing videos returned by Analytics (max 200)" icon={ListVideo}/>
       </div>
+      {dashboard?.channel.shorts_count_note && <p className="metric-note">{dashboard.channel.shorts_count_note}</p>}
       {!youtubeStatus?.connected ? <ChannelConnectCard/> : <>
         <section className="panel upload-panel"><div className="panel-heading"><div><span className="eyebrow">PUBLISH A FINISHED VIDEO</span><h2>Upload a Short to YouTube</h2></div><span className="state-pill good">Manual approval</span></div>
           <form className="upload-form" onSubmit={event => { event.preventDefault(); void uploadShort(); }}>
