@@ -115,6 +115,11 @@ export default function Home() {
   const [characterClothing, setCharacterClothing] = useState('');
   const [characterIdentifiers, setCharacterIdentifiers] = useState('');
   const [planning, setPlanning] = useState(false);
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadTitle, setUploadTitle] = useState('');
+  const [uploadDescription, setUploadDescription] = useState('');
+  const [uploadPrivacy, setUploadPrivacy] = useState('private');
+  const [uploading, setUploading] = useState(false);
   const [plan, setPlan] = useState<any>(null);
   const words = script.trim() ? script.trim().split(/\s+/).length : 0;
 
@@ -240,6 +245,36 @@ export default function Home() {
       setError(err instanceof Error ? err.message : 'Unable to reach the studio backend.');
     } finally {
       setPlanning(false);
+    }
+  }
+
+  async function uploadShort() {
+    if (!uploadFile || !uploadTitle.trim()) {
+      setError('Choose a finished video file and enter its title first.');
+      return;
+    }
+    if (uploadPrivacy === 'public' && !window.confirm('Publish this Short publicly on your YouTube channel now?')) return;
+    setUploading(true);
+    setError('');
+    setNotice('');
+    try {
+      const form = new FormData();
+      form.append('file', uploadFile);
+      form.append('title', uploadTitle.trim());
+      form.append('description', uploadDescription);
+      form.append('privacy_status', uploadPrivacy);
+      const response = await fetch(`${API_BASE}/api/youtube/upload`, { method: 'POST', body: form });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || 'YouTube upload failed.');
+      setNotice(`Uploaded to YouTube: ${data.title}`);
+      setUploadFile(null);
+      setUploadTitle('');
+      setUploadDescription('');
+      await Promise.all([loadDashboard(), loadActivity()]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Upload failed.');
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -375,10 +410,23 @@ export default function Home() {
         <MetricCard label="UPLOADED VIA THIS STUDIO" value={fmt(dashboard?.personal_studio.shorts_uploaded_via_studio)} sub="Exact local upload history" icon={Upload}/>
         <MetricCard label="SHORTS IN YOUTUBE TOP REPORT" value={fmt(dashboard?.shorts.shorts_in_top_report)} sub="Analytics report returns up to 200 top videos" icon={ListVideo}/>
       </div>
-      {!youtubeStatus?.connected ? <ChannelConnectCard/> : <section className="panel"><div className="panel-heading"><div><span className="eyebrow">YOUR CONTENT</span><h2>Top Shorts by performance</h2></div></div>
+      {!youtubeStatus?.connected ? <ChannelConnectCard/> : <>
+        <section className="panel upload-panel"><div className="panel-heading"><div><span className="eyebrow">PUBLISH A FINISHED VIDEO</span><h2>Upload a Short to YouTube</h2></div><span className="state-pill good">Manual approval</span></div>
+          <form className="upload-form" onSubmit={event => { event.preventDefault(); void uploadShort(); }}>
+            <div className="upload-inputs"><div><label>VIDEO TITLE</label><input value={uploadTitle} onChange={event => setUploadTitle(event.target.value)} maxLength={100} placeholder="Enter your Short title"/></div>
+              <div><label>PRIVACY</label><select value={uploadPrivacy} onChange={event => setUploadPrivacy(event.target.value)}><option value="private">Private (recommended)</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select></div></div>
+            <label>FINISHED VIDEO FILE</label><input type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" onChange={event => setUploadFile(event.target.files?.[0] || null)}/>
+            <label>DESCRIPTION (OPTIONAL)</label><textarea value={uploadDescription} onChange={event => setUploadDescription(event.target.value)} placeholder="Add a YouTube description..."/>
+            <button className="primary-btn" type="submit" disabled={uploading || !uploadFile}>{uploading ? 'Uploading to YouTube…' : 'Upload Short'} <Upload size={15}/></button>
+            <p className="metric-note">Only a finished video file is uploaded here. AI video rendering is a separate pending stage. Public publishing always asks for confirmation; default privacy is Private.</p>
+          </form>
+        </section>
+        <section className="panel"><div className="panel-heading"><div><span className="eyebrow">YOUR CONTENT</span><h2>Top Shorts by performance</h2></div></div>
         {shorts.length ? <div className="shorts-grid">{shorts.map(video => <article className="short-card" key={video.video_id}>{video.thumbnail ? <img src={video.thumbnail} alt=""/> : <div className="video-placeholder"><Play size={24}/></div>}<div className="short-card-body"><b>{video.title || video.video_id}</b><div className="short-metrics"><span><Eye size={13}/>{fmt(video.analytics_views)}</span><span><Activity size={13}/>{fmt(video.engaged_views)}</span><span><MessageCircle size={13}/>{fmt(video.analytics_comments || 0)}</span><span><Share2 size={13}/>{fmt(video.shares || 0)}</span></div><a className="text-link" href={video.youtube_url} target="_blank" rel="noreferrer">Open Short <ExternalLink size={13}/></a></div></article>)}</div> : <div className="empty-inline"><ListVideo size={22}/>No Shorts rows returned by YouTube Analytics for this channel yet.</div>}
         {dashboard?.shorts.top_shorts_may_be_capped && <p className="metric-note">YouTube Analytics returned the maximum 200 top videos. This list may not include every Short on the channel.</p>}
-      </section>}
+        </section>
+      </>}
+      {notice && activePage === 'shorts' && <div className="inline-success"><CheckCircle2 size={15}/>{notice}</div>}
       <RecentUploads/>
     </div>;
   }
