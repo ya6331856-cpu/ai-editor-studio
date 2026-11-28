@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -250,6 +251,133 @@ def _get_channel_summary(youtube: Any) -> dict[str, Any]:
     }
 
 
+_short_count_cache: dict[str, tuple[float, dict[str, Any]]] = {}
+_SHORTS_CACHE_TTL_SECONDS = 1800
+
+
+def _parse_youtube_duration(value: str) -> float | None:
+    match = re.fullmatch(
+        r"P(?:(?P<days>\\d+(?:\\.\\d+)?)D)?T(?:(?P<hours>\\d+(?:\\.\\d+)?)H)?(?:(?P<minutes>\\d+(?:\\.\\d+)?)M)?(?:(?P<seconds>\\d+(?:\\.\\d+)?)S)?",
+        value or "",
+    )
+    if not match:
+        return None
+    parts = {key: float(number or 0) for key, number in match.groupdict().items()}
+    return parts["days"] * 86400 + parts["hours"] * 3600 + parts["minutes"] * 60 + parts["seconds"]
+
+
+def _video_is_standard_short(video: dict[str, Any]) -> tuple[bool | None, str]:
+    snippet = video.get("snippet", {})
+    published_at = str(snippet.get("publishedAt") or "")
+    published_date = published_at[:10]
+    if not published_date or published_date < "2020-09-01":
+        return False, "outside_standard_shorts_period"
+
+    details = video.get("fileDetails")
+    streams = (details or {}).get("videoStreams", [])
+    if not streams:
+        return None, "file_dimensions_unavailable"
+
+    try:
+        stream = max(streams, key=lambda item: int(item.get("widthPixels", 0)) * int(item.get("heightPixels", 0)))
+        width = int(stream.get("widthPixels") or 0)
+        height = int(stream.get("heightPixels") or 0)
+        rotation = str(stream.get("rotation") or "none")
+        if rotation in {"clockwise", "counterClockwise"}:
+            width, height = height, width
+        if width <= 0 or height <= 0:
+            return None, "file_dimensions_unavailable"
+        duration_seconds = float(details.get("durationMs") or 0) / 1000
+        if duration_seconds <= 0:
+            duration_seconds = _parse_youtube_duration(video.get("contentDetails", {}).get("duration", "")) or 0
+        if duration_seconds <= 0:
+            return None, "file_duration_unavailable"
+    except (TypeError, ValueError, AttributeError):
+        return None, "file_metadata_invalid"
+
+    maximum_duration = 60 if published_date < "2024-10-15" else 180
+    is_square_or_vertical = width <= height
+    is_short = is_square_or_vertical and duration_seconds <= maximum_duration
+    return is_short, "identified_by_uploaded_dimensions_and_duration"
+
+
+def _count_channel_shorts(youtube: Any, playlist_id: str | None) -> dict[str, Any]:
+    if not playlist_id:
+        return {
+            "total_channel_shorts": 0,
+            "shorts_count_is_complete": False,
+            "shorts_scan_count": 0,
+            "shorts_scan_limit": 0,
+            "shorts_metadata_unavailable": 0,
+            "shorts_count_note": "The uploads playlist is not available, so the channel Shorts count cannot be identified.",
+        }
+
+    cached = _short_count_cache.get(playlist_id)
+    if cached and time.monotonic() - cached[0] < _SHORTS_CACHE_TTL_SECONDS:
+        return dict(cached[1])
+
+    scan_limit = max(50, min(int(os.getenv("YOUTUBE_SHORTS_SCAN_LIMIT", "5000")), 50000))
+    video_ids: list[str] = []
+    page_token = None
+    scan_complete = True
+    while True:
+        params = {
+            "part": "contentDetails",
+            "playlistId": playlist_id,
+            "maxResults": 50,
+        }
+        if page_token:
+            params["pageToken"] = page_token
+        response = youtube.playlistItems().list(**params).execute()
+        for item in response.get("items", []):
+            video_id = item.get("contentDetails", {}).get("videoId")
+            if video_id:
+                video_ids.append(video_id)
+        page_token = response.get("nextPageToken")
+        if not page_token:
+            break
+        if len(video_ids) >= scan_limit:
+            scan_complete = False
+            video_ids = video_ids[:scan_limit]
+            break
+
+    shorts_count = 0
+    metadata_unavailable = 0
+    for offset in range(0, len(video_ids), 50):
+        batch = video_ids[offset:offset + 50]
+        response = youtube.videos().list(
+            part="snippet,contentDetails,fileDetails",
+            id=",".join(batch),
+        ).execute()
+        returned = {item.get("id"): item for item in response.get("items", [])}
+        metadata_unavailable += max(0, len(batch) - len(returned))
+        for video_id in batch:
+            video = returned.get(video_id)
+            if not video:
+                continue
+            classification, _reason = _video_is_standard_short(video)
+            if classification is None:
+                metadata_unavailable += 1
+            elif classification:
+                shorts_count += 1
+
+    is_complete = scan_complete and metadata_unavailable == 0
+    result = {
+        "total_channel_shorts": shorts_count,
+        "shorts_count_is_complete": is_complete,
+        "shorts_scan_count": len(video_ids),
+        "shorts_scan_limit": scan_limit,
+        "shorts_metadata_unavailable": metadata_unavailable,
+        "shorts_count_note": (
+            "Complete metadata scan using the standard-channel Shorts duration and aspect-ratio rules."
+            if is_complete
+            else "At least this many Shorts were identified. Some upload file metadata was unavailable or the scan reached its limit."
+        ),
+    }
+    _short_count_cache[playlist_id] = (time.monotonic(), dict(result))
+    return result
+
+
 def _recent_uploads(youtube: Any, playlist_id: str | None) -> list[dict[str, Any]]:
     if not playlist_id:
         return []
@@ -353,6 +481,8 @@ def youtube_dashboard(days: int = Query(default=28, ge=7, le=365)):
     youtube, analytics = _google_services()
     try:
         channel = _get_channel_summary(youtube)
+        shorts_count = _count_channel_shorts(youtube, channel.get("uploads_playlist_id"))
+        channel.update(shorts_count)
         shorts = _shorts_analytics(analytics, days)
         analytics_rows = shorts.pop("top_shorts_analytics_rows", [])
         short_ids = [str(row.get("video")) for row in analytics_rows if row.get("video")]
