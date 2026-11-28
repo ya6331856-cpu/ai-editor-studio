@@ -18,7 +18,7 @@ def database_path() -> Path:
 
 
 def connect() -> sqlite3.Connection:
-    connection = sqlite3.connect(database_path())
+    connection = sqlite3.connect(database_path(), timeout=30)
     connection.row_factory = sqlite3.Row
     connection.execute(
         """CREATE TABLE IF NOT EXISTS projects (
@@ -41,6 +41,19 @@ def connect() -> sqlite3.Connection:
             reference_id TEXT,
             details_json TEXT NOT NULL DEFAULT '{}',
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )"""
+    )
+    connection.execute(
+        """CREATE TABLE IF NOT EXISTS render_jobs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            project_id INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'queued',
+            progress INTEGER NOT NULL DEFAULT 0,
+            current_step TEXT NOT NULL DEFAULT 'Queued',
+            output_path TEXT,
+            error_message TEXT,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )"""
     )
     connection.commit()
@@ -86,6 +99,16 @@ def save_project(title: str, script: str, plan: dict[str, Any]) -> int:
         return project_id
 
 
+def get_project(project_id: int) -> dict[str, Any] | None:
+    with db_session() as connection:
+        row = connection.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if not row:
+            return None
+        result = dict(row)
+        result["storyboard"] = json.loads(result.pop("storyboard_json") or "{}")
+        return result
+
+
 def list_projects(limit: int = 50) -> list[dict[str, Any]]:
     with db_session() as connection:
         rows = connection.execute(
@@ -127,3 +150,105 @@ def list_activity(limit: int = 30) -> list[dict[str, Any]]:
             item["details"] = json.loads(item.pop("details_json") or "{}")
             results.append(item)
         return results
+
+
+def enqueue_render_job(project_id: int) -> int:
+    with db_session() as connection:
+        project = connection.execute("SELECT title FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if not project:
+            raise ValueError("Project not found.")
+        active = connection.execute(
+            "SELECT id FROM render_jobs WHERE project_id = ? AND status IN ('queued', 'running') ORDER BY id DESC LIMIT 1",
+            (project_id,),
+        ).fetchone()
+        if active:
+            return int(active["id"])
+        cursor = connection.execute(
+            "INSERT INTO render_jobs (project_id, status, progress, current_step) VALUES (?, 'queued', 0, 'Waiting for the local render worker')",
+            (project_id,),
+        )
+        job_id = int(cursor.lastrowid)
+        connection.execute(
+            "INSERT INTO activity_events (event_type, title, reference_id, details_json) VALUES (?, ?, ?, ?)",
+            ("render_queued", project["title"], str(job_id), json.dumps({"project_id": project_id})),
+        )
+        return job_id
+
+
+def claim_next_render_job() -> dict[str, Any] | None:
+    connection = connect()
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        row = connection.execute(
+            "SELECT id, project_id FROM render_jobs WHERE status = 'queued' ORDER BY id ASC LIMIT 1"
+        ).fetchone()
+        if not row:
+            connection.commit()
+            return None
+        job_id = int(row["id"])
+        connection.execute(
+            """UPDATE render_jobs SET status = 'running', progress = 1,
+               current_step = 'Preparing local production tools', updated_at = CURRENT_TIMESTAMP
+               WHERE id = ? AND status = 'queued'""",
+            (job_id,),
+        )
+        project = connection.execute("SELECT * FROM projects WHERE id = ?", (int(row["project_id"]),)).fetchone()
+        job = connection.execute("SELECT * FROM render_jobs WHERE id = ?", (job_id,)).fetchone()
+        connection.commit()
+        if not project or not job:
+            return None
+        result = dict(job)
+        project_data = dict(project)
+        project_data["storyboard"] = json.loads(project_data.pop("storyboard_json") or "{}")
+        result["project"] = project_data
+        return result
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
+def update_render_job(
+    job_id: int,
+    *,
+    status: str | None = None,
+    progress: int | None = None,
+    current_step: str | None = None,
+    output_path: str | None = None,
+    error_message: str | None = None,
+) -> None:
+    assignments = ["updated_at = CURRENT_TIMESTAMP"]
+    values: list[Any] = []
+    for key, value in [
+        ("status", status),
+        ("progress", progress),
+        ("current_step", current_step),
+        ("output_path", output_path),
+        ("error_message", error_message),
+    ]:
+        if value is not None:
+            assignments.append(f"{key} = ?")
+            values.append(value)
+    values.append(job_id)
+    with db_session() as connection:
+        connection.execute(f"UPDATE render_jobs SET {', '.join(assignments)} WHERE id = ?", values)
+
+
+def get_render_job(job_id: int) -> dict[str, Any] | None:
+    with db_session() as connection:
+        row = connection.execute(
+            """SELECT r.*, p.title AS project_title
+               FROM render_jobs r JOIN projects p ON p.id = r.project_id
+               WHERE r.id = ?""",
+            (job_id,),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def record_render_completed(job_id: int, project_id: int, title: str, output_path: str) -> None:
+    with db_session() as connection:
+        connection.execute(
+            "INSERT INTO activity_events (event_type, title, reference_id, details_json) VALUES (?, ?, ?, ?)",
+            ("render_completed", title, str(job_id), json.dumps({"project_id": project_id, "output_path": output_path})),
+        )
