@@ -16,7 +16,10 @@ class LoginRequest(BaseModel):
 
 
 def auth_enabled() -> bool:
-    return bool(os.getenv("STUDIO_ACCESS_PASSWORD", "").strip())
+    configured = bool(os.getenv("STUDIO_ACCESS_PASSWORD", "").strip())
+    production = os.getenv("APP_ENV", "development").strip().lower() == "production"
+    # Fail closed: production deployments must configure the owner password.
+    return configured or production
 
 
 def _secret() -> str:
@@ -70,6 +73,8 @@ def login(payload: LoginRequest, response: Response):
     if not auth_enabled():
         return {"authenticated": True, "password_required": False}
     configured_password = os.getenv("STUDIO_ACCESS_PASSWORD", "")
+    if not configured_password.strip():
+        raise HTTPException(status_code=503, detail="Set STUDIO_ACCESS_PASSWORD before using this production studio.")
     if not hmac.compare_digest(payload.password, configured_password):
         raise HTTPException(status_code=401, detail="Incorrect studio password.")
     session = _create_session()
