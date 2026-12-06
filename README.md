@@ -1,42 +1,41 @@
-# AI Editor Studio
+# FutureNet Social
 
-Android-first photo and video editor with selective, non-destructive AI editing.
+**FutureNet Labs** ka first flagship product: an AI-native social platform designed to make sharing, creating, messaging, and creator workflows simpler.
 
-## Current status
+## Current stage
 
-This repository currently contains the first Flutter app shell and a GitHub Actions workflow that generates Android platform files, analyzes the Dart code, runs the widget test, and builds a **debug APK** in the cloud.
+The mobile-first web foundation lives in [web/](web/). It currently provides an interactive UI preview with sample posts and local-only interactions.
 
-The app is an early foundation only. Media import, timeline editing, playback/export, backend, credits, and AI processing are not implemented yet.
+The following are **not connected yet**: real accounts, database, persistent posts, media uploads, messaging, AI execution, notifications, monetization, and payments. Preview actions do not publish anything to a real social network.
 
-## Build without a computer
+## Run the web app
 
-1. Open the **Actions** tab in this repository.
-2. Select **Android APK**.
-3. Tap **Run workflow** and choose the `main` branch.
-4. Wait for the workflow to finish successfully.
-5. Open the completed run and download the `ai-editor-studio-debug-apk` artifact.
-6. Extract the ZIP on your Android phone and install the APK. Android may ask you to allow installation from that file app.
-
-A push to `main` also starts the same workflow automatically.
-
-## Local development
-
-Requires Flutter stable and Java 17 for Android builds.
+Requires Node.js 22 or later.
 
 ```bash
-flutter pub get
-flutter analyze
-flutter test
-flutter build apk --debug
+cd web
+npm install
+npm run dev
+```
+
+Open http://localhost:3000.
+
+## Quality checks
+
+Run from the `web/` directory:
+
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run build
 ```
 
 ## Product principles
 
-- Original media is preserved.
-- Editing should be non-destructive and reversible.
-- Normal manual editing should not consume AI credits.
-- AI processing happens only when the user requests it and confirms the displayed credit cost.
-- Provider API keys must never be embedded in the mobile app.
-- No paid API, subscription, or infrastructure is enabled without explicit approval.
-
-See [Product Foundation](docs/PRODUCT_FOUNDATION.md) for the phased product and technical scope.
+- Keep the experience mobile-first, clear, and easy to use.
+- AI prepares work and previews it; public actions require appropriate user authorization.
+- Never ask the AI to handle passwords, OTPs, UPI PINs, or banking credentials.
+- Keep creator earnings and payout status transparent; never promise guaranteed income.
+- Add paid services only after explicit approval.
+- Build in small, tested stages before connecting real users or production services.

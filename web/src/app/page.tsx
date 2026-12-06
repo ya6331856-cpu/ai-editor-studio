@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { formatCount, navigation } from "@/lib/navigation";
 
@@ -90,16 +91,16 @@ export default function HomePage() {
   return (
     <main className="app-shell">
       <header className="mobile-header">
-        <a className="brand" href="/" aria-label="FutureNet Social home">
+        <Link className="brand" href="/" aria-label="FutureNet Social home">
           <span className="brand-mark">F</span><span>FutureNet <b>Social</b></span>
-        </a>
+        </Link>
         <button className="icon-button" aria-label="Open messages" onClick={() => setActive("Messages")}>✉</button>
       </header>
 
       <aside className="sidebar">
-        <a className="brand desktop-brand" href="/">
+        <Link className="brand desktop-brand" href="/">
           <span className="brand-mark">F</span><span>FutureNet <b>Social</b></span>
-        </a>
+        </Link>
         <div className="sidebar-label">YOUR SPACE</div>
         <nav className="main-nav" aria-label="Main navigation">
           {navigation.map((item) => (
