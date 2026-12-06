@@ -95,4 +95,8 @@ The public account launch should wait until FutureNet Terms and Privacy Policy a
 - Authenticated members can start one-to-one text conversations by searching public member names or usernames.
 - Conversation membership and message reads/sends are protected by Row Level Security; messages are visible only to conversation participants.
 - New messages stream into the open conversation using Supabase Realtime Postgres Changes.
-- The participant read timestamp is updated when a conversation is opened. Typing indicators, online presence, attachments, voice notes, calls, group chats, blocking/reporting, and end-to-end encryption are not implemented in this stage.
+- The participant read timestamp is updated when a conversation is opened.
+- Direct-message channels use private Supabase Realtime authorization; only conversation members can join the `dm:<conversation-id>` topic.
+- Realtime Presence shows whether the other participant is currently active in the open chat; it is not a global online indicator.
+- Realtime Broadcast sends a lightweight typing indicator. Typing state is not stored as a message or persisted in the database.
+- Voice notes, attachments, calls, group chats, blocking/reporting, and end-to-end encryption are not implemented yet.
