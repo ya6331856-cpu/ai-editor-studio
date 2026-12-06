@@ -93,8 +93,11 @@ export default function MessagesPage() {
         payload => {
           const incoming = payload.new as Message;
           if (active) setMessages(current => current.some(item => item.id === incoming.id) ? current : [...current, incoming]);
-          if (incoming.sender_id !== userId) void supabase.from("conversation_participants")
-            .update({ last_read_at: new Date().toISOString() }).eq("conversation_id", selectedId).eq("user_id", userId);
+          if (incoming.sender_id !== userId) {
+            void supabase.from("conversation_participants")
+              .update({ last_read_at: new Date().toISOString() }).eq("conversation_id", selectedId).eq("user_id", userId);
+            void loadConversations(userId);
+          }
         })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "conversation_participants", filter: "conversation_id=eq." + selectedId },
         () => { if (active) void loadConversations(userId); })
@@ -126,14 +129,20 @@ export default function MessagesPage() {
       conversationId = existing?.id ?? "";
     } else { setNotice("Chat create nahi hui. Dobara try karo."); return; }
     if (!conversationId) { setNotice("Conversation open nahi ho saki."); return; }
-    const { data: existingMembers } = await supabase.from("conversation_participants")
+    const { data: existingMembers, error: membersError } = await supabase.from("conversation_participants")
       .select("user_id").eq("conversation_id", conversationId);
+    if (membersError) { setNotice("Chat members verify nahi ho sake."); return; }
     const memberIds = new Set((existingMembers ?? []).map(row => row.user_id));
-    const missing = [userId, person.id].filter(id => !memberIds.has(id));
-    if (missing.length) {
+    if (!memberIds.has(userId)) {
       const { error } = await supabase.from("conversation_participants")
-        .insert(missing.map(id => ({ conversation_id: conversationId, user_id: id })));
-      if (error) { setNotice("Chat participants add nahi ho sake."); return; }
+        .insert({ conversation_id: conversationId, user_id: userId });
+      if (error) { setNotice("Aapko chat mein add nahi kar sake."); return; }
+      memberIds.add(userId);
+    }
+    if (!memberIds.has(person.id)) {
+      const { error } = await supabase.from("conversation_participants")
+        .insert({ conversation_id: conversationId, user_id: person.id });
+      if (error) { setNotice("Doosre member ko chat mein add nahi kar sake."); return; }
     }
     await loadConversations(userId);
     setSelectedId(conversationId);
@@ -166,12 +175,12 @@ export default function MessagesPage() {
       <aside className="messages-sidebar">
         <div className="messages-sidebar-head"><div><span className="eyebrow">YOUR INBOX</span><h1>Messages</h1></div><span className="messages-count">{conversations.length}</span></div>
         <label className="messages-search"><span>⌕</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Find someone by name or @username" aria-label="Find a person"/></label>
-        {results.length > 0 && <div className="message-search-results">{results.map(person => <button key={person.id} onClick={() => void startConversation(person)}><span className="message-avatar">{person.avatar_url ? <img src={person.avatar_url} alt=""/> : initials(person.display_name)}</span><span><strong>{person.display_name}</strong><small>@{person.username ?? "member"}</small></span><b>＋</b></button>)}</div>}
-        <div className="conversation-list">{loading ? <p className="messages-muted">Loading inbox…</p> : conversations.length === 0 ? <p className="messages-muted">Abhi koi chat nahi hai. Search karke kisi member ko message bhejo.</p> : conversations.map(item => <button key={item.id} className={selectedId === item.id ? "conversation-item active" : "conversation-item"} onClick={() => setSelectedId(item.id)}><span className="message-avatar">{item.person.avatar_url ? <img src={item.person.avatar_url} alt=""/> : initials(item.person.display_name)}</span><span className="conversation-copy"><strong>{item.person.display_name}</strong><small>{item.lastMessage?.body ?? "Start your conversation"}</small></span><span className="conversation-time">{item.lastMessage ? time(item.lastMessage.created_at) : ""}</span></button>)}</div>
+        {results.length > 0 && <div className="message-search-results">{results.map(person => <button key={person.id} onClick={() => void startConversation(person)}><span className="message-avatar" style={person.avatar_url ? { backgroundImage: `url("${person.avatar_url}")` } : undefined}>{person.avatar_url ? null : initials(person.display_name)}</span><span><strong>{person.display_name}</strong><small>@{person.username ?? "member"}</small></span><b>＋</b></button>)}</div>}
+        <div className="conversation-list">{loading ? <p className="messages-muted">Loading inbox…</p> : conversations.length === 0 ? <p className="messages-muted">Abhi koi chat nahi hai. Search karke kisi member ko message bhejo.</p> : conversations.map(item => <button key={item.id} className={selectedId === item.id ? "conversation-item active" : "conversation-item"} onClick={() => setSelectedId(item.id)}><span className="message-avatar" style={item.person.avatar_url ? { backgroundImage: `url("${item.person.avatar_url}")` } : undefined}>{item.person.avatar_url ? null : initials(item.person.display_name)}</span><span className="conversation-copy"><strong>{item.person.display_name}</strong><small>{item.lastMessage?.body ?? "Start your conversation"}</small></span><span className="conversation-time">{item.lastMessage ? time(item.lastMessage.created_at) : ""}</span></button>)}</div>
         <Link className="messages-back-link" href="/">← Back to feed</Link>
       </aside>
       <section className="chat-panel">
-        {selected ? <><header className="chat-header"><span className="message-avatar large">{selected.person.avatar_url ? <img src={selected.person.avatar_url} alt=""/> : initials(selected.person.display_name)}</span><div><strong>{selected.person.display_name}</strong><small>@{selected.person.username ?? "member"}</small></div>{selected.person.username && <Link href={"/u/"+selected.person.username}>View profile ↗</Link>}</header>
+        {selected ? <><header className="chat-header"><span className="message-avatar large" style={selected.person.avatar_url ? { backgroundImage: `url("${selected.person.avatar_url}")` } : undefined}>{selected.person.avatar_url ? null : initials(selected.person.display_name)}</span><div><strong>{selected.person.display_name}</strong><small>@{selected.person.username ?? "member"}</small></div>{selected.person.username && <Link href={"/u/"+selected.person.username}>View profile ↗</Link>}</header>
           <div className="chat-history">{messagesLoading ? <p className="messages-muted">Loading messages…</p> : messages.length === 0 ? <div className="chat-start"><span>✦</span><strong>Say hello.</strong><p>Your private conversation starts here.</p></div> : messages.map(message => <div key={message.id} className={message.sender_id === userId ? "message-bubble own" : "message-bubble"}><p>{message.body}</p><time>{time(message.created_at)}{selected.otherReadAt && message.sender_id === userId && new Date(selected.otherReadAt).getTime() >= new Date(message.created_at).getTime() ? " · Seen" : ""}</time></div>)}</div>
           <form className="message-composer" onSubmit={event => { event.preventDefault(); void sendMessage(); }}><textarea value={draft} onChange={event => setDraft(event.target.value.slice(0,4000))} placeholder="Write a private message…" rows={1} maxLength={4000} aria-label="Write a private message"/><button type="submit" disabled={sending || !draft.trim()}>{sending ? "…" : "Send ↗"}</button></form>
         </> : <div className="chat-empty"><div className="messages-empty-icon">✉</div><h2>Choose a conversation.</h2><p>Search a FutureNet member to start a private chat.</p></div>}
