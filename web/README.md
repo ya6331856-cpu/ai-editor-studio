@@ -44,3 +44,16 @@ Real user accounts, database persistence, photo/video uploads, private messaging
 - Never ask users to share passwords, OTPs, UPI PINs, or banking credentials with the assistant.
 - Do not promise creator earnings.
 - Do not add paid services without explicit approval.
+
+## Account setup (requires a FutureNet Supabase project)
+
+The email/password signup, email confirmation callback, sign-in, session refresh, and password recovery routes are prepared. They remain inactive until a dedicated FutureNet Supabase project is connected.
+
+1. Create a Supabase project for FutureNet Social.
+2. In the project settings, add the Project URL and Publishable key to `web/.env.local` using the names in `.env.example`.
+3. In Supabase Auth URL Configuration, set the Site URL to your deployed web origin and add `<origin>/auth/callback` to the redirect allow list.
+4. Keep email confirmation enabled. Use the Supabase email confirmation link; never share passwords, OTPs, or secret keys in chat or source control.
+
+Only the Supabase publishable key belongs in the `NEXT_PUBLIC_` variable. Never place a service-role or secret key in frontend code or a `NEXT_PUBLIC_` variable.
+
+The public account launch should wait until FutureNet Terms and Privacy Policy are reviewed and published. The current login screen is a pre-launch setup screen.
