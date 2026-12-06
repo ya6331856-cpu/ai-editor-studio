@@ -1,4 +1,5 @@
 name: FutureNet Web
+# Stage branch is included so feature work is verified before any deployment.
 
 on:
   workflow_dispatch:
