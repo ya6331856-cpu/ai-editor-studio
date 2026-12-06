@@ -58,6 +58,16 @@ export default function HomePage(){
  },[supabase,userId]);
 
  useEffect(()=>{
+  if(!supabase)return;
+  const channel=supabase.channel("feed-live")
+   .on("postgres_changes",{event:"INSERT",schema:"public",table:"posts"},()=>{void loadFeed();})
+   .on("postgres_changes",{event:"*",schema:"public",table:"post_likes"},()=>{void loadFeed();})
+   .on("postgres_changes",{event:"INSERT",schema:"public",table:"post_comments"},()=>{void loadFeed();})
+   .subscribe();
+  return()=>{void supabase.removeChannel(channel);};
+ },[supabase,loadFeed]);
+
+ useEffect(()=>{
   if(loading||!posts.length)return;
   const requestedPostId=new URLSearchParams(window.location.search).get("post");
   if(!requestedPostId)return;
