@@ -104,7 +104,7 @@ export default function NotificationsPage() {
     <section className="notifications-content">
       <div className="notifications-heading"><div><span className="eyebrow">YOUR ACTIVITY</span><h1>Notifications</h1></div><span>{items.filter(item => !item.read_at).length} unread</span></div>
       {notice && <p role="status" className="notifications-notice">{notice}</p>}
-      {loading ? <p className="notifications-muted">Loading notifications…</p> : items.length === 0 ? <div className="notifications-empty"><h2>You're all caught up.</h2><p>New follows and private message alerts will appear here.</p></div> :
+      {loading ? <p className="notifications-muted">Loading notifications…</p> : items.length === 0 ? <div className="notifications-empty"><h2>You&apos;re all caught up.</h2><p>New follows and private message alerts will appear here.</p></div> :
         <div className="notifications-list">{items.map(item => {
           const actor = item.actor_id ? actors[item.actor_id] : null;
           const href = notificationHref(item, actor);
