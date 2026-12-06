@@ -56,7 +56,7 @@ export default function NotificationsPage() {
 
   useEffect(() => {
     if (!supabase || !userId) return;
-    const channel = supabase.channel("notifications-" + userId, { config: { private: true } })
+    const channel = supabase.channel("notifications:" + userId, { config: { private: true } })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: "recipient_id=eq." + userId },
         () => { void load(userId); })
       .subscribe();
