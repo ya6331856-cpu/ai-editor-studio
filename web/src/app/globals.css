@@ -641,3 +641,5 @@ a,button,input,textarea{-webkit-tap-highlight-color:transparent}
 
 .notification-count{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;background:#fff;color:#000;border:1px solid #000;font-size:10px;font-weight:800;line-height:1}
 .top-actions .icon-button,.mobile-header-actions .icon-button{position:relative}
+
+.post.notification-target{outline:1px solid rgba(255,255,255,.8);outline-offset:3px;scroll-margin-top:32px}
