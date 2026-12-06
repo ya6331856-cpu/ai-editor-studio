@@ -15,7 +15,7 @@ export default function ExplorePage(){
  },[]);
  useEffect(()=>{void load("");},[load]);
  return <main className="discovery-page">
-  <header className="discovery-top"><Link className="brand" href="/"><span className="brand-mark">F</span><span>FutureNet <b>Social</b></span></Link><Link className="discovery-back" href="/">← Home feed</Link></header>
+  <header className="discovery-top"><Link className="brand" href="/"><span className="brand-mark">F</span><span>FutureNet <b>Social</b></span></Link><nav className="route-nav" aria-label="Main navigation"><Link href="/">Home</Link><Link href="/explore">Explore</Link><Link href="/create">Create</Link><Link href="/messages">Messages</Link><Link href="/profile">Profile</Link></nav></header>
   <section className="discovery-hero"><span className="discovery-kicker">DISCOVER FUTURENET</span><h1>Find ideas.<br/>Find your people.</h1><p>Explore public posts and conversations shared by the FutureNet community.</p>
    <form className="discovery-search" onSubmit={e=>{e.preventDefault();void load(query);}}><span>⌕</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search words in public posts…" aria-label="Search public posts"/><button type="submit">Search</button></form>
    <div className="discovery-chips"><button onClick={()=>{setQuery("");void load("");}}>Latest posts</button><span>Public community</span><span>Text posts</span></div>
