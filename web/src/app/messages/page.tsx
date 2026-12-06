@@ -49,7 +49,6 @@ export default function MessagesPage() {
       if (row.user_id === uid || !row.profiles) continue;
       const conversation = (conversationRows ?? []).find(item => item.id === row.conversation_id);
       if (!conversation) continue;
-      const ownRead = (ownRows ?? []).find(item => item.conversation_id === row.conversation_id)?.last_read_at ?? null;
       built.push({ id: row.conversation_id, updated_at: conversation.updated_at, person: row.profiles,
         lastMessage: latest.get(row.conversation_id) ?? null, otherReadAt: row.last_read_at });
     }
@@ -96,9 +95,12 @@ export default function MessagesPage() {
           if (active) setMessages(current => current.some(item => item.id === incoming.id) ? current : [...current, incoming]);
           if (incoming.sender_id !== userId) void supabase.from("conversation_participants")
             .update({ last_read_at: new Date().toISOString() }).eq("conversation_id", selectedId).eq("user_id", userId);
-        }).subscribe();
+        })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "conversation_participants", filter: "conversation_id=eq." + selectedId },
+        () => { if (active) void loadConversations(userId); })
+      .subscribe();
     return () => { active = false; void supabase.removeChannel(channel); };
-  }, [supabase, selectedId, userId]);
+  }, [supabase, selectedId, userId, loadConversations]);
 
   useEffect(() => {
     if (!supabase || !userId || search.trim().length < 2) { setResults([]); return; }
@@ -170,7 +172,7 @@ export default function MessagesPage() {
       </aside>
       <section className="chat-panel">
         {selected ? <><header className="chat-header"><span className="message-avatar large">{selected.person.avatar_url ? <img src={selected.person.avatar_url} alt=""/> : initials(selected.person.display_name)}</span><div><strong>{selected.person.display_name}</strong><small>@{selected.person.username ?? "member"}</small></div>{selected.person.username && <Link href={"/u/"+selected.person.username}>View profile ↗</Link>}</header>
-          <div className="chat-history">{messagesLoading ? <p className="messages-muted">Loading messages…</p> : messages.length === 0 ? <div className="chat-start"><span>✦</span><strong>Say hello.</strong><p>Your private conversation starts here.</p></div> : messages.map(message => <div key={message.id} className={message.sender_id === userId ? "message-bubble own" : "message-bubble"}><p>{message.body}</p><time>{time(message.created_at)}</time></div>)}</div>
+          <div className="chat-history">{messagesLoading ? <p className="messages-muted">Loading messages…</p> : messages.length === 0 ? <div className="chat-start"><span>✦</span><strong>Say hello.</strong><p>Your private conversation starts here.</p></div> : messages.map(message => <div key={message.id} className={message.sender_id === userId ? "message-bubble own" : "message-bubble"}><p>{message.body}</p><time>{time(message.created_at)}{selected.otherReadAt && message.sender_id === userId && new Date(selected.otherReadAt).getTime() >= new Date(message.created_at).getTime() ? " · Seen" : ""}</time></div>)}</div>
           <form className="message-composer" onSubmit={event => { event.preventDefault(); void sendMessage(); }}><textarea value={draft} onChange={event => setDraft(event.target.value.slice(0,4000))} placeholder="Write a private message…" rows={1} maxLength={4000} aria-label="Write a private message"/><button type="submit" disabled={sending || !draft.trim()}>{sending ? "…" : "Send ↗"}</button></form>
         </> : <div className="chat-empty"><div className="messages-empty-icon">✉</div><h2>Choose a conversation.</h2><p>Search a FutureNet member to start a private chat.</p></div>}
       </section>
