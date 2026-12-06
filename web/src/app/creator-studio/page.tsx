@@ -5,10 +5,10 @@ import {useRouter} from "next/navigation";
 import {createClient,isSupabaseConfigured} from "@/lib/supabase/client";
 type Profile={username:string|null;display_name:string;avatar_url:string|null};
 type Post={id:string;content:string;created_at:string;post_likes:{count:number}[];post_comments:{count:number}[]};
-const compact=(n:number)=>n>=1e6?(n/1e6).toFixed(1)+"M":n>=1e3?(n/1e3).toFixed(1)+"K":String(n);
+const compact=(n:number|string)=>typeof n==="string"?n:n>=1e6?(n/1e6).toFixed(1)+"M":n>=1e3?(n/1e3).toFixed(1)+"K":String(n);
 export default function CreatorStudioPage(){
  const router=useRouter();const [profile,setProfile]=useState<Profile|null>(null);const [posts,setPosts]=useState<Post[]>([]);
- const [stats,setStats]=useState([0,0,0]);const [loading,setLoading]=useState(true);const [notice,setNotice]=useState("");
+ const [stats,setStats]=useState<(number|string)[]>([0,0,0]);const [loading,setLoading]=useState(true);const [notice,setNotice]=useState("");
  useEffect(()=>{let active=true;async function load(){
   if(!isSupabaseConfigured()){setNotice("Account service abhi connected nahi hai.");setLoading(false);return;}
   const db=createClient();const {data:{user}}=await db.auth.getUser();if(!user){router.replace("/login");return;}
@@ -18,8 +18,8 @@ export default function CreatorStudioPage(){
    db.from("follows").select("follower_id",{count:"exact",head:true}).eq("following_id",user.id),
    db.from("follows").select("following_id",{count:"exact",head:true}).eq("follower_id",user.id)
   ]);
-  if(!active)return;if(!p.data){router.replace("/profile/setup");return;}
-  setProfile(p.data as Profile);setPosts((recent.data??[]) as unknown as Post[]);setStats([recent.count??0,followers.count??0,following.count??0]);setLoading(false);
+  if(!active)return;if(p.error){setNotice("Profile details load nahi ho paaye. Refresh karke dobara try karo.");setLoading(false);return;}if(!p.data){router.replace("/profile/setup");return;}
+  setProfile(p.data as Profile);setPosts((recent.data??[]) as unknown as Post[]);setStats([recent.error?"—":recent.count??0,followers.error?"—":followers.count??0,following.error?"—":following.count??0]);if(recent.error||followers.error||following.error)setNotice("Kuch creator statistics abhi load nahi ho paaye.");setLoading(false);
  }void load();return()=>{active=false};},[router]);
  if(loading)return <main className="creator-studio-page"><p className="creator-studio-loading">Preparing your studio…</p></main>;
  return <main className="creator-studio-page">
