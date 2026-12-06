@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
 type Person = { id: string; username: string | null; display_name: string; avatar_url: string | null };
@@ -13,8 +12,6 @@ const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(part
 const time = (value: string) => new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit" }).format(new Date(value));
 
 export default function MessagesPage() {
-  const searchParams = useSearchParams();
-  const requestedId = searchParams.get("with");
   const [userId, setUserId] = useState("");
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedId, setSelectedId] = useState("");
@@ -54,13 +51,13 @@ export default function MessagesPage() {
       if (!conversation) continue;
       const ownRead = (ownRows ?? []).find(item => item.conversation_id === row.conversation_id)?.last_read_at ?? null;
       built.push({ id: row.conversation_id, updated_at: conversation.updated_at, person: row.profiles,
-        lastMessage: latest.get(row.conversation_id) ?? null, otherReadAt: ownRead ? row.last_read_at : row.last_read_at });
+        lastMessage: latest.get(row.conversation_id) ?? null, otherReadAt: row.last_read_at });
     }
     built.sort((a, b) => new Date(b.lastMessage?.created_at ?? b.updated_at).getTime() - new Date(a.lastMessage?.created_at ?? a.updated_at).getTime());
     setConversations(built);
-    setSelectedId(current => current || requestedId || built[0]?.id || "");
+    setSelectedId(current => current || built[0]?.id || "");
     setLoading(false);
-  }, [supabase, requestedId]);
+  }, [supabase]);
 
   useEffect(() => {
     let active = true;
@@ -152,7 +149,6 @@ export default function MessagesPage() {
     else {
       setDraft("");
       setMessages(current => current.some(item => item.id === data.id) ? current : [...current, data as Message]);
-      await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", selectedId);
       await loadConversations(userId);
       setSelectedId(selectedId);
     }
