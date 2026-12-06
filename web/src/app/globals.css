@@ -701,3 +701,10 @@ a,button,input,textarea{-webkit-tap-highlight-color:transparent}
 
 /* Personalized feed filters */
 .feed-filter{display:flex;gap:7px;margin:-2px 0 14px}.feed-filter button{padding:8px 13px;border:1px solid #303030;border-radius:999px;background:#090909;color:#999;font:inherit;font-size:10px;font-weight:700;cursor:pointer}.feed-filter button.active{background:#fff;color:#000;border-color:#fff}.feed-filter button:focus-visible{outline:2px solid #aaa;outline-offset:3px}
+
+/* Creator Studio live refresh controls */
+.creator-studio-header-actions{display:flex;align-items:center;gap:16px}
+.creator-studio-header-actions button{min-height:34px;padding:0 11px;border:1px solid #383838;border-radius:9px;background:#0b0b0b;color:#eee;font:700 10px Manrope,sans-serif;cursor:pointer}
+.creator-studio-header-actions button:hover:not(:disabled){background:#191919;border-color:#666}
+.creator-studio-header-actions button:disabled{opacity:.6;cursor:wait}
+@media(max-width:700px){.creator-studio-header-actions{gap:10px}.creator-studio-header-actions button{font-size:9px;padding:0 9px}}
