@@ -17,8 +17,8 @@ export default function PublicProfilePage(){
  const params=useParams<{username:string}>();
  const username=(params.username??"").toLowerCase();
  const [profile,setProfile]=useState<Profile|null>(null),[posts,setPosts]=useState<Post[]>([]);
- const [postCount,setPostCount]=useState(0),[viewerId,setViewerId]=useState(""),[isFollowing,setIsFollowing]=useState(false);
- const [followers,setFollowers]=useState(0),[following,setFollowing]=useState(0);
+ const [postCount,setPostCount]=useState<number|string>(0),[viewerId,setViewerId]=useState(""),[isFollowing,setIsFollowing]=useState(false);
+ const [followers,setFollowers]=useState<number|string>(0),[following,setFollowing]=useState<number|string>(0);
  const [listType,setListType]=useState<"followers"|"following"|null>(null),[connections,setConnections]=useState<Connection[]>([]),[listLoading,setListLoading]=useState(false);
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const configured=isSupabaseConfigured(),supabase=useMemo(()=>configured?createClient():null,[configured]);
@@ -40,8 +40,9 @@ export default function PublicProfilePage(){
   ]);
   if(!active)return;
   if(postResult.error)setNotice("Posts load nahi ho sake.");
-  setPosts((postResult.data??[]) as unknown as Post[]);setPostCount(postResult.count??0);
-  setFollowers(followerResult.count??0);setFollowing(followingResult.count??0);
+  if(followerResult.error||followingResult.error)setNotice("Kuch connection statistics load nahi ho sake.");
+  setPosts((postResult.data??[]) as unknown as Post[]);setPostCount(postResult.error?"—":postResult.count??0);
+  setFollowers(followerResult.error?"—":followerResult.count??0);setFollowing(followingResult.error?"—":followingResult.count??0);
   if(auth.user&&auth.user.id!==found.id){
    const {data:follow}=await supabase.from("follows").select("follower_id").eq("follower_id",auth.user.id).eq("following_id",found.id).maybeSingle();
    if(active)setIsFollowing(Boolean(follow));
@@ -69,7 +70,7 @@ export default function PublicProfilePage(){
    ?await supabase.from("follows").delete().eq("follower_id",viewerId).eq("following_id",profile.id)
    :await supabase.from("follows").insert({follower_id:viewerId,following_id:profile.id});
   if(result.error)setNotice("Follow status update nahi hua. Dobara try karo.");
-  else{setIsFollowing(!isFollowing);setFollowers(value=>Math.max(0,value+(isFollowing?-1:1)));}
+  else{setIsFollowing(!isFollowing);setFollowers(value=>typeof value==="number"?Math.max(0,value+(isFollowing?-1:1)):value);}
   setBusy(false);
  }
 
