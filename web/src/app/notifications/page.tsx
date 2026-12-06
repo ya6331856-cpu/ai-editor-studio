@@ -88,6 +88,17 @@ export default function NotificationsPage() {
     setItems(current => current.map(item => item.id === id ? { ...item, read_at: readAt } : item));
   }
 
+  async function markAllRead() {
+    if (!supabase || !userId) return;
+    const unreadIds = items.filter(item => !item.read_at).map(item => item.id);
+    if (!unreadIds.length) return;
+    const readAt = new Date().toISOString();
+    const { error } = await supabase.from("notifications").update({ read_at: readAt })
+      .eq("recipient_id", userId).is("read_at", null);
+    if (error) { setNotice("Saari notifications read mark nahi ho paayi. Dobara try karo."); return; }
+    setItems(current => current.map(item => item.read_at ? item : { ...item, read_at: readAt }));
+  }
+
   function notificationHref(item: NoticeRow, actor: Actor | null) {
     if (item.type === "message") return item.entity_id ? "/messages?conversation=" + encodeURIComponent(item.entity_id) : "/messages";
     if (item.type === "follow") return actor?.username ? "/u/" + actor.username : "/profile";
@@ -102,7 +113,7 @@ export default function NotificationsPage() {
   return <main className="notifications-page">
     <header><Link href="/" className="brand">FutureNet <b>Social</b></Link><Link href="/">Home feed</Link></header>
     <section className="notifications-content">
-      <div className="notifications-heading"><div><span className="eyebrow">YOUR ACTIVITY</span><h1>Notifications</h1></div><span>{items.filter(item => !item.read_at).length} unread</span></div>
+      <div className="notifications-heading"><div><span className="eyebrow">YOUR ACTIVITY</span><h1>Notifications</h1></div><div className="notifications-heading-actions"><span>{items.filter(item => !item.read_at).length} unread</span>{items.some(item => !item.read_at) && <button type="button" className="notifications-refresh" onClick={() => void markAllRead()}>Mark all read</button>}</div></div>
       {notice && <p role="status" className="notifications-notice">{notice}</p>}
       {loading ? <p className="notifications-muted">Loading notifications…</p> : items.length === 0 ? <div className="notifications-empty"><h2>You&apos;re all caught up.</h2><p>New follows and private message alerts will appear here.</p></div> :
         <div className="notifications-list">{items.map(item => {
