@@ -32,8 +32,13 @@ export default function LoginPage() {
     setMessage("");
     setError("");
 
+    if (mode === "signup") {
+      setError("New account registration is temporarily paused until the Terms and Privacy Policy are published.");
+      return;
+    }
+
     if (!isSupabaseConfigured()) {
-      setError("Account service abhi connect nahi hai. Backend setup complete hone ke baad signup shuru hoga.");
+      setError("Account service abhi connect nahi hai. Backend setup complete hone ke baad sign-in available hoga.");
       return;
     }
 
