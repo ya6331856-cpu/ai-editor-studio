@@ -15,7 +15,7 @@ function timeAgo(value:string){const seconds=Math.max(0,Math.floor((Date.now()-n
 
 export default function PublicProfilePage(){
  const params=useParams<{username:string}>();
- const username=decodeURIComponent(params.username??"").toLowerCase();
+ const username=(params.username??"").toLowerCase();
  const [profile,setProfile]=useState<Profile|null>(null),[posts,setPosts]=useState<Post[]>([]);
  const [postCount,setPostCount]=useState(0),[viewerId,setViewerId]=useState(""),[isFollowing,setIsFollowing]=useState(false);
  const [followers,setFollowers]=useState(0),[following,setFollowing]=useState(0);
@@ -27,7 +27,7 @@ export default function PublicProfilePage(){
   if(!supabase){setLoading(false);setNotice("Profile service abhi connected nahi hai.");return;}
   const [{data:auth},{data:found,error}]=await Promise.all([
    supabase.auth.getUser(),
-   supabase.from("profiles").select("id,username,display_name,bio,avatar_url,website_url").ilike("username",username).maybeSingle()
+   supabase.from("profiles").select("id,username,display_name,bio,avatar_url,website_url").eq("username",username).maybeSingle()
   ]);
   if(!active)return;
   if(auth.user)setViewerId(auth.user.id);
