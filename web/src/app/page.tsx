@@ -94,7 +94,7 @@ export default function HomePage() {
         <Link className="brand" href="/" aria-label="FutureNet Social home">
           <span className="brand-mark">F</span><span>FutureNet <b>Social</b></span>
         </Link>
-        <button className="icon-button" aria-label="Open messages" onClick={() => setActive("Messages")}>✉</button>
+        <div className="mobile-header-actions"><Link className="header-auth-link" href="/login">Sign in</Link><button className="icon-button" aria-label="Open messages" onClick={() => setActive("Messages")}>✉</button></div>
       </header>
 
       <aside className="sidebar">
@@ -115,7 +115,7 @@ export default function HomePage() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="mini-profile">
+          <Link className="mini-profile" href="/login" aria-label="Sign in or create your FutureNet account">
             <div className="avatar mint">YO</div>
             <div><strong>Your profile</strong><span>@yourprofile</span></div>
             <span className="more">···</span>
@@ -127,7 +127,7 @@ export default function HomePage() {
       <section className="main-column">
         <div className="topline">
           <div><span className="eyebrow">YOUR COMMUNITY</span><h1>{active === "Home" ? "Your feed" : active}</h1></div>
-          <div className="top-actions"><span className="preview-pill">PREVIEW</span><button className="icon-button" aria-label="Notifications">♧</button></div>
+          <div className="top-actions"><span className="preview-pill">PREVIEW</span><Link className="header-auth-link" href="/login">Sign in</Link><button className="icon-button" aria-label="Notifications">♧</button></div>
         </div>
         {active !== "Home" && (
           <div className="section-notice">
