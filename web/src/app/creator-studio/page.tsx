@@ -34,7 +34,7 @@ export default function CreatorStudioPage(){
   finally{inFlight.current=false;if(active.current){setLoading(false);setRefreshing(false);}}
  },[router]);
  useEffect(()=>{
-  active.current=true;void loadDashboard();
+  active.current=true;void Promise.resolve().then(()=>loadDashboard());
   const refreshOnReturn=()=>{if(document.visibilityState==="visible")void loadDashboard(true);};
   window.addEventListener("focus",refreshOnReturn);document.addEventListener("visibilitychange",refreshOnReturn);
   return()=>{active.current=false;window.removeEventListener("focus",refreshOnReturn);document.removeEventListener("visibilitychange",refreshOnReturn);};
