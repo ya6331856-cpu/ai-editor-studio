@@ -93,7 +93,7 @@ export default function LoginPage() {
         {error && <p className="auth-message error" role="alert">{error}</p>}
 
         <p className="auth-legal">
-          By continuing, you agree to our <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.
+          Account registration will open after FutureNet publishes its Terms and Privacy Policy.
         </p>
         <p className="auth-back"><Link href="/">← Back to preview</Link></p>
       </section>
