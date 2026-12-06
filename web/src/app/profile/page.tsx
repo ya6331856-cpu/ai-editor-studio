@@ -21,7 +21,7 @@ export default function ProfileHubPage(){
   setP(profile.data as Profile);setStats([posts.error?"—":posts.count??0,followers.error?"—":followers.count??0,following.error?"—":following.count??0]);if(posts.error||followers.error||following.error)setNotice("Kuch profile statistics abhi load nahi ho paaye.");setLoading(false);
  }void load();return()=>{active=false};},[router]);
  if(loading)return <main className="profile-hub-page"><p className="profile-hub-loading">Loading your profile…</p></main>;
- if(!p)return <main className="profile-hub-page"><section className="profile-hub-card"><Link className="brand" href="/"><span className="brand-mark">F</span><span>FutureNet <b>Social</b></span></Link><h1>Your profile</h1><p>{notice||"Profile abhi available nahi hai."}</p><Link className="profile-hub-primary" href="/profile/setup">Set up profile ↗</Link></section></main>;
+ if(!p)return <main className="profile-hub-page"><section className="profile-hub-card"><Link className="brand" href="/"><span className="brand-mark">F</span><span>FutureNet <b>Social</b></span></Link><h1>Your profile</h1><p>{notice||"Profile abhi available nahi hai."}</p>{notice?<Link className="profile-hub-primary" href="/">Back to Home ↗</Link>:<Link className="profile-hub-primary" href="/profile/setup">Set up profile ↗</Link>}</section></main>;
  const publicUrl=p.username?"/u/"+p.username:"/profile/setup";
  return <main className="profile-hub-page">
   <header className="profile-hub-top"><Link className="brand" href="/"><span className="brand-mark">F</span><span>FutureNet <b>Social</b></span></Link><Link href="/">Home feed ↗</Link></header>
