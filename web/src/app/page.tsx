@@ -1,212 +1,84 @@
 "use client";
-
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatCount, navigation } from "@/lib/navigation";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
-type Post = {
-  id: number;
-  name: string;
-  handle: string;
-  initials: string;
-  tone: string;
-  time: string;
-  text: string;
-  likes: number;
-  comments: number;
-  tag?: string;
-};
+type Profile={display_name:string;username:string|null;avatar_url:string|null};
+type Post={id:string;user_id:string;content:string;created_at:string;profiles:Profile|null;post_likes:{count:number}[];post_comments:{count:number}[]};
+type Comment={id:string;content:string;created_at:string;profiles:Profile|null};
+const trends=[{name:"BuildInPublic",posts:"New ideas"},{name:"CreatorTips",posts:"Creator community"},{name:"DesignEveryday",posts:"Design inspiration"}];
+const initials=(name:string)=>name.trim().split(/\\s+/).slice(0,2).map(x=>x[0]?.toUpperCase()??"").join("")||"FN";
+const ago=(date:string)=>{const s=Math.max(0,Math.floor((Date.now()-new Date(date).getTime())/1000));return s<60?"just now":s<3600?`${Math.floor(s/60)}m ago`:s<86400?`${Math.floor(s/3600)}h ago`:`${Math.floor(s/86400)}d ago`;};
 
-const initialPosts: Post[] = [
-  {
-    id: 1,
-    name: "Aarav Mehta",
-    handle: "@aaravcreates",
-    initials: "AM",
-    tone: "violet",
-    time: "18 min",
-    text: "A small reminder for every creator: you do not need a perfect setup to start. Share what you know, learn in public, and improve one post at a time. ✨",
-    likes: 1280,
-    comments: 84,
-    tag: "Creator journey",
-  },
-  {
-    id: 2,
-    name: "Maya Khan",
-    handle: "@mayakhan",
-    initials: "MK",
-    tone: "coral",
-    time: "42 min",
-    text: "Working on a new series about turning everyday ideas into useful short videos. What topic would you like me to cover first?",
-    likes: 864,
-    comments: 39,
-    tag: "Community question",
-  },
-];
-
-const trends = [
-  { name: "BuildInPublic", posts: "12.8K posts" },
-  { name: "CreatorTips", posts: "8,420 posts" },
-  { name: "DesignEveryday", posts: "5,190 posts" },
-];
-
-export default function HomePage() {
-  const [active, setActive] = useState("Home");
-  const [posts, setPosts] = useState(initialPosts);
-  const [draft, setDraft] = useState("");
-  const [liked, setLiked] = useState<number[]>([]);
-  const [search, setSearch] = useState("");
-  const [notice, setNotice] = useState("");
-
-  const filteredTrends = useMemo(
-    () => trends.filter((trend) => trend.name.toLowerCase().includes(search.toLowerCase())),
-    [search],
-  );
-
-  function publishPost() {
-    const text = draft.trim();
-    if (!text) {
-      setNotice("Write something before sharing your post.");
-      return;
-    }
-    setPosts((current) => [
-      {
-        id: Date.now(),
-        name: "You",
-        handle: "@yourprofile",
-        initials: "YO",
-        tone: "mint",
-        time: "just now",
-        text,
-        likes: 0,
-        comments: 0,
-        tag: "Your post",
-      },
-      ...current,
-    ]);
-    setDraft("");
-    setNotice("Your post has been added to this local preview.");
+export default function HomePage(){
+ const [active,setActive]=useState("Home"),[posts,setPosts]=useState<Post[]>([]),[draft,setDraft]=useState("");
+ const [userId,setUserId]=useState(""),[profile,setProfile]=useState<Profile|null>(null),[likes,setLikes]=useState<string[]>([]);
+ const [comments,setComments]=useState<Record<string,Comment[]>>({}),[commentText,setCommentText]=useState<Record<string,string>>({});
+ const [openComments,setOpenComments]=useState<string[]>([]),[search,setSearch]=useState(""),[notice,setNotice]=useState("");
+ const [loading,setLoading]=useState(true),[publishing,setPublishing]=useState(false),[commenting,setCommenting]=useState("");
+ const configured=isSupabaseConfigured(),supabase=useMemo(()=>configured?createClient():null,[configured]);
+ const loadFeed=useCallback(async()=>{
+  if(!supabase){setLoading(false);return;}
+  const {data,error}=await supabase.from("posts").select("id,user_id,content,created_at,profiles!posts_user_id_fkey(display_name,username,avatar_url),post_likes(count),post_comments(count)").order("created_at",{ascending:false}).limit(40);
+  if(error){setNotice("Feed load nahi ho saka. Database setup check karo.");setLoading(false);return;}
+  setPosts((data??[]) as unknown as Post[]);setLoading(false);
+ },[supabase]);
+ useEffect(()=>{let activeEffect=true;async function init(){
+  if(!supabase){setLoading(false);return;}
+  const {data:{user}}=await supabase.auth.getUser();if(!activeEffect)return;
+  if(user){setUserId(user.id);
+   const [{data:p},{data:l}]=await Promise.all([
+    supabase.from("profiles").select("display_name,username,avatar_url").eq("id",user.id).maybeSingle(),
+    supabase.from("post_likes").select("post_id").eq("user_id",user.id)
+   ]);
+   if(activeEffect&&p)setProfile(p as Profile);if(activeEffect)setLikes((l??[]).map(x=>x.post_id));
   }
-
-  return (
-    <main className="app-shell">
-      <header className="mobile-header">
-        <Link className="brand" href="/" aria-label="FutureNet Social home">
-          <span className="brand-mark">F</span><span>FutureNet <b>Social</b></span>
-        </Link>
-        <div className="mobile-header-actions"><Link className="header-auth-link" href="/login">Sign in</Link><button className="icon-button" aria-label="Open messages" onClick={() => setActive("Messages")}>✉</button></div>
-      </header>
-
-      <aside className="sidebar">
-        <Link className="brand desktop-brand" href="/">
-          <span className="brand-mark">F</span><span>FutureNet <b>Social</b></span>
-        </Link>
-        <div className="sidebar-label">YOUR SPACE</div>
-        <nav className="main-nav" aria-label="Main navigation">
-          {navigation.map((item) => (
-            <button
-              className={active === item.label ? "nav-item active" : "nav-item"}
-              key={item.label}
-              onClick={() => setActive(item.label)}
-            >
-              <span className="nav-icon">{item.icon}</span>{item.label}
-              {item.label === "Messages" && <span className="nav-dot" />}
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <Link className="mini-profile" href="/login" aria-label="Sign in or create your FutureNet account">
-            <div className="avatar mint">YO</div>
-            <div><strong>Your profile</strong><span>@yourprofile</span></div>
-            <span className="more">↗</span>
-          </Link>
-          <p className="sidebar-foot">A better space to be social.</p>
-        </div>
-      </aside>
-
-      <section className="main-column">
-        <div className="topline">
-          <div><span className="eyebrow">YOUR COMMUNITY</span><h1>{active === "Home" ? "Your feed" : active}</h1></div>
-          <div className="top-actions"><span className="preview-pill">PREVIEW</span><Link className="header-auth-link" href="/login">Sign in</Link><button className="icon-button" aria-label="Notifications">♧</button></div>
-        </div>
-        {active !== "Home" && (
-          <div className="section-notice">
-            <span className="notice-icon">✦</span>
-            <div><strong>{active === "Create" ? "Create something worth sharing." : `${active} is part of the foundation.`}</strong><p>{active === "Create" ? "Start with a text post. Photo and video uploads will be connected after secure media storage is ready." : "This is an interactive product preview. Account sync and live services will be connected in a later step."}</p></div>
-          </div>
-        )}
-        <div className="composer card">
-          <div className="avatar mint">YO</div>
-          <div className="composer-content">
-            <label className="sr-only" htmlFor="post-draft">Write a post</label>
-            <textarea id="post-draft" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="What would you like to share?" rows={2} />
-            <div className="composer-footer">
-              <div className="composer-tools"><span>▧ <small>Photo</small></span><span>▷ <small>Video</small></span><span>☺ <small>Feeling</small></span></div>
-              <button className="primary-button" onClick={publishPost}>Share post <span>↗</span></button>
-            </div>
-          </div>
-        </div>
-        {notice && <p className="inline-notice" role="status">{notice}</p>}
-
-        <div className="feed-heading"><h2>For you</h2><button className="text-button" onClick={() => setPosts([...initialPosts])}>Refresh feed ↻</button></div>
-        <div className="feed-list">
-          {posts.map((post) => (
-            <article className="post card" key={post.id}>
-              <div className="post-header">
-                <div className={`avatar ${post.tone}`}>{post.initials}</div>
-                <div className="post-author"><strong>{post.name}</strong><span>{post.handle} · {post.time}</span></div>
-                {post.tag && <span className="post-tag">{post.tag}</span>}
-                <button className="more-button" aria-label={`More options for ${post.name}'s post`}>···</button>
-              </div>
-              <p className="post-copy">{post.text}</p>
-              <div className="post-stats"><span>{formatCount(post.likes + (liked.includes(post.id) ? 1 : 0))} appreciations</span><span>{post.comments} comments</span></div>
-              <div className="post-actions">
-                <button className={liked.includes(post.id) ? "post-action selected" : "post-action"} onClick={() => setLiked((current) => current.includes(post.id) ? current.filter((id) => id !== post.id) : [...current, post.id])}>
-                  <span>♡</span> Appreciate
-                </button>
-                <button className="post-action" onClick={() => setNotice("Comments will be connected when messaging and feed services are added.")}><span>◯</span> Comment</button>
-                <button className="post-action" onClick={() => setNotice("Sharing will be enabled with account and privacy controls.")}><span>↗</span> Share</button>
-              </div>
-            </article>
-          ))}
-        </div>
-        <p className="demo-caption">Preview content · No real accounts or posts are connected yet.</p>
-      </section>
-
-      <aside className="right-column">
-        <div className="search-box"><span>⌕</span><input aria-label="Search trends" placeholder="Search FutureNet" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
-        <section className="side-card ai-card">
-          <div className="ai-orb">✦</div>
-          <span className="eyebrow">YOUR AI COMPANION</span>
-          <h2>Big ideas, less busywork.</h2>
-          <p>Your personal assistant will help plan content, prepare posts, and keep your creative work moving.</p>
-          <button className="ai-button" onClick={() => setNotice("The FutureNet AI assistant will be connected after the secure account and AI service foundation.")}>Meet your AI assistant <span>↗</span></button>
-          <span className="coming-label">COMING IN A FUTURE STAGE</span>
-        </section>
-        <section className="side-card trends-card" id="explore">
-          <div className="side-title"><h2>What&apos;s happening</h2><span>↗</span></div>
-          {filteredTrends.length ? filteredTrends.map((trend, index) => (
-            <button className="trend-row" key={trend.name} onClick={() => setNotice(`Explore topic: #${trend.name} — discovery is preview-only right now.`)}>
-              <span className="trend-number">0{index + 1}</span><span><strong>#{trend.name}</strong><small>{trend.posts}</small></span><span className="trend-arrow">↗</span>
-            </button>
-          )) : <p className="empty-search">No matching topics yet.</p>}
-          <button className="show-more" onClick={() => setSearch("")}>Show all topics</button>
-        </section>
-        <section className="side-card creator-card" id="creator">
-          <div className="creator-icon">▧</div><div><strong>Creator space</strong><p>Tools for your next big idea.</p></div>
-          <button aria-label="Open creator space" onClick={() => setActive("Creator studio")}>↗</button>
-        </section>
-        <footer className="right-footer">About · Guidelines · Privacy · Help<br />© 2026 FutureNet Labs</footer>
-      </aside>
-
-      <button className="floating-ai" aria-label="Open AI assistant" onClick={() => setNotice("AI assistant is planned for a later stage.")}>✦</button>
-      <nav className="mobile-nav" aria-label="Mobile navigation">
-        {navigation.map((item) => (
-          <button key={item.label} className={active === item.label ? "mobile-nav-item active" : "mobile-nav-item"} onClick={() => setActive(item.label)}>
-            <span>{item.icon}</span><small>{item.label}</small>
-          </button>
-        ))}
-      </nav>
-    </main>
-  );
+  if(activeEffect)await loadFeed();
+ }void init();return()=>{activeEffect=false};},[supabase,loadFeed]);
+ const filtered=useMemo(()=>trends.filter(t=>t.name.toLowerCase().includes(search.toLowerCase())),[search]);
+ async function publish(){
+  const content=draft.trim();if(!content)return;
+  if(!supabase||!userId){setNotice("Post share karne ke liye pehle sign in karo.");return;}
+  setPublishing(true);const {error}=await supabase.from("posts").insert({user_id:userId,content});
+  if(error)setNotice("Post publish nahi hui. Profile setup complete karke dobara try karo.");
+  else{setDraft("");setNotice("Post FutureNet par publish ho gayi.");await loadFeed();}
+  setPublishing(false);
+ }
+ async function toggleLike(id:string){
+  if(!supabase||!userId){setNotice("Appreciate karne ke liye sign in karo.");return;}
+  const wasLiked=likes.includes(id);setLikes(old=>wasLiked?old.filter(x=>x!==id):[...old,id]);
+  const result=wasLiked?await supabase.from("post_likes").delete().eq("post_id",id).eq("user_id",userId):await supabase.from("post_likes").insert({post_id:id,user_id:userId});
+  if(result.error){setLikes(old=>wasLiked?[...old,id]:old.filter(x=>x!==id));setNotice("Like update nahi hua.");}else await loadFeed();
+ }
+ async function showComments(id:string){
+  const opened=openComments.includes(id);setOpenComments(old=>opened?old.filter(x=>x!==id):[...old,id]);
+  if(opened||!supabase||comments[id])return;
+  const {data,error}=await supabase.from("post_comments").select("id,content,created_at,profiles!post_comments_user_id_fkey(display_name,username,avatar_url)").eq("post_id",id).order("created_at",{ascending:true}).limit(100);
+  if(error){setNotice("Comments load nahi ho sake.");return;}setComments(old=>({...old,[id]:(data??[]) as unknown as Comment[]}));
+ }
+ async function sendComment(id:string){
+  const content=(commentText[id]??"").trim();if(!content)return;
+  if(!supabase||!userId){setNotice("Comment karne ke liye sign in karo.");return;}
+  setCommenting(id);const {error}=await supabase.from("post_comments").insert({post_id:id,user_id:userId,content});
+  if(error)setNotice("Comment publish nahi hua.");
+  else{setCommentText(old=>({...old,[id]:""}));const {data}=await supabase.from("post_comments").select("id,content,created_at,profiles!post_comments_user_id_fkey(display_name,username,avatar_url)").eq("post_id",id).order("created_at",{ascending:true}).limit(100);setComments(old=>({...old,[id]:(data??[]) as unknown as Comment[]}));await loadFeed();}
+  setCommenting("");
+ }
+ return <main className="app-shell">
+  <header className="mobile-header"><Link className="brand" href="/"><span className="brand-mark">F</span><span>FutureNet <b>Social</b></span></Link><div className="mobile-header-actions"><Link className="header-auth-link" href={userId?"/profile/setup":"/login"}>{userId?"Profile":"Sign in"}</Link><button className="icon-button" onClick={()=>setActive("Messages")} aria-label="Open messages">✉</button></div></header>
+  <aside className="sidebar"><Link className="brand desktop-brand" href="/"><span className="brand-mark">F</span><span>FutureNet <b>Social</b></span></Link><div className="sidebar-label">YOUR SPACE</div><nav className="main-nav" aria-label="Main navigation">{navigation.map(item=><button key={item.label} className={active===item.label?"nav-item active":"nav-item"} onClick={()=>setActive(item.label)}><span className="nav-icon">{item.icon}</span>{item.label}</button>)}</nav><div className="sidebar-bottom"><Link className="mini-profile" href={userId?"/profile/setup":"/login"}><div className="avatar mint">{initials(profile?.display_name??"Your profile")}</div><div><strong>{profile?.display_name??"Your profile"}</strong><span>{profile?.username?"@"+profile.username:userId?"Complete your profile":"Sign in to get started"}</span></div><span className="more">↗</span></Link><p className="sidebar-foot">A better space to be social.</p></div></aside>
+  <section className="main-column"><div className="topline"><div><span className="eyebrow">YOUR COMMUNITY</span><h1>{active==="Home"?"Your feed":active}</h1></div><div className="top-actions"><span className="preview-pill">EARLY ACCESS</span><Link className="header-auth-link" href={userId?"/profile/setup":"/login"}>{userId?"Profile":"Sign in"}</Link><button className="icon-button" aria-label="Notifications">♧</button></div></div>
+   {active!=="Home"&&<div className="section-notice"><span className="notice-icon">✦</span><div><strong>{active==="Create"?"Create something worth sharing.":`${active} is part of the foundation.`}</strong><p>{active==="Create"?"Text posts are live. Photo and video uploads will follow.":"This area is being built in stages. Your posts and profile are connected to the database."}</p></div></div>}
+   <div className="composer card"><div className="avatar mint">{initials(profile?.display_name??"Your profile")}</div><div className="composer-content"><label className="sr-only" htmlFor="post-draft">Write a post</label><textarea id="post-draft" value={draft} onChange={e=>setDraft(e.target.value.slice(0,2000))} placeholder={userId?"What would you like to share?":"Sign in to share your first post…"} rows={2} maxLength={2000}/><div className="composer-footer"><div className="composer-tools"><span>▧ <small>Photo (soon)</small></span><span>▷ <small>Video (soon)</small></span></div><button className="primary-button" onClick={()=>void publish()} disabled={publishing||!draft.trim()}>{publishing?"Publishing…":"Share post"} <span>↗</span></button></div></div></div>
+   {notice&&<p className="inline-notice" role="status">{notice}</p>}<div className="feed-heading"><h2>Latest posts</h2><button className="text-button" onClick={()=>{setLoading(true);void loadFeed()}}>Refresh feed ↻</button></div>
+   <div className="feed-list">{loading?<div className="post card"><p className="post-copy">Loading FutureNet feed…</p></div>:posts.length===0?<div className="post card empty-feed"><div className="empty-feed-icon">✦</div><h2>Be the first to post.</h2><p>FutureNet ka real feed ready hai. Sign in karke apni pehli post share karo.</p><Link className="primary-button empty-feed-link" href={userId?"/profile/setup":"/login"}>{userId?"Complete your profile":"Sign in to get started"} ↗</Link></div>:posts.map(post=>{
+    const name=post.profiles?.display_name??"FutureNet member",liked=likes.includes(post.id),likeCount=post.post_likes?.[0]?.count??0,commentCount=post.post_comments?.[0]?.count??0;
+    return <article className="post card" key={post.id}><div className="post-header"><div className="avatar violet">{initials(name)}</div><div className="post-author"><strong>{name}</strong><span>{post.profiles?.username?"@"+post.profiles.username:"@member"} · {ago(post.created_at)}</span></div><button className="more-button" aria-label="Post options">···</button></div><p className="post-copy">{post.content}</p><div className="post-stats"><span>{formatCount(likeCount)} appreciations</span><span>{formatCount(commentCount)} comments</span></div><div className="post-actions"><button className={liked?"post-action selected":"post-action"} onClick={()=>void toggleLike(post.id)}><span>{liked?"♥":"♡"}</span> Appreciate</button><button className="post-action" onClick={()=>void showComments(post.id)}><span>◯</span> Comment</button><button className="post-action" onClick={()=>setNotice("Post sharing will be added with privacy and link controls.")}><span>↗</span> Share</button></div>
+    {openComments.includes(post.id)&&<div className="comments-panel">{(comments[post.id]??[]).map(comment=><div className="comment-row" key={comment.id}><strong>{comment.profiles?.display_name??"Member"}</strong><span>{comment.content}</span></div>)}<div className="comment-compose"><input aria-label="Write a comment" value={commentText[post.id]??""} onChange={e=>setCommentText(old=>({...old,[post.id]:e.target.value.slice(0,1000)}))} placeholder={userId?"Write a comment…":"Sign in to comment"}/><button onClick={()=>void sendComment(post.id)} disabled={commenting===post.id||!(commentText[post.id]??"").trim()}>{commenting===post.id?"…":"Send"}</button></div></div>}</article>;
+   })}</div><p className="demo-caption">FutureNet Social · Real text posts, appreciations and comments</p>
+  </section>
+  <aside className="right-column"><div className="search-box"><span>⌕</span><input aria-label="Search trends" placeholder="Search FutureNet" value={search} onChange={e=>setSearch(e.target.value)}/></div><section className="side-card ai-card"><div className="ai-orb">✦</div><span className="eyebrow">YOUR AI COMPANION</span><h2>Big ideas, less busywork.</h2><p>Your personal assistant will help plan content, prepare posts, and keep your creative work moving.</p><button className="ai-button" onClick={()=>setNotice("The FutureNet AI assistant will be connected in a later stage.")}>Meet your AI assistant <span>↗</span></button><span className="coming-label">COMING IN A FUTURE STAGE</span></section><section className="side-card trends-card" id="explore"><div className="side-title"><h2>What&apos;s happening</h2><span>↗</span></div>{filtered.length?filtered.map((trend,i)=><button className="trend-row" key={trend.name} onClick={()=>setNotice(`Explore topic: #${trend.name} — topic discovery is next.`)}><span className="trend-number">0{i+1}</span><span><strong>#{trend.name}</strong><small>{trend.posts}</small></span><span className="trend-arrow">↗</span></button>):<p className="empty-search">No matching topics yet.</p>}<button className="show-more" onClick={()=>setSearch("")}>Show all topics</button></section><section className="side-card creator-card"><div className="creator-icon">▧</div><div><strong>Creator space</strong><p>Tools for your next big idea.</p></div><button aria-label="Open creator space" onClick={()=>setActive("Creator studio")}>↗</button></section><footer className="right-footer">About · Guidelines · Privacy · Help<br/>© 2026 FutureNet Labs</footer></aside>
+  <button className="floating-ai" aria-label="Open AI assistant" onClick={()=>setNotice("AI assistant is planned for a later stage.")}>✦</button><nav className="mobile-nav" aria-label="Mobile navigation">{navigation.map(item=><button key={item.label} className={active===item.label?"mobile-nav-item active":"mobile-nav-item"} onClick={()=>setActive(item.label)}><span>{item.icon}</span><small>{item.label}</small></button>)}</nav>
+ </main>;
 }
