@@ -15,6 +15,9 @@ export default function ResetPasswordPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("recovery") === "1") {
+      setRecovery(true);
+    }
     if (!isSupabaseConfigured()) return;
     const supabase = createClient();
     const { data } = supabase.auth.onAuthStateChange((event) => {
