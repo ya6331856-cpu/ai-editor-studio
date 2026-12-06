@@ -22,7 +22,13 @@ export default function HomePage(){
   if(!supabase){setLoading(false);return;}
   const {data,error}=await supabase.from("posts").select("id,user_id,content,created_at,profiles!posts_user_id_fkey(display_name,username,avatar_url),post_likes(count),post_comments(count)").order("created_at",{ascending:false}).limit(40);
   if(error){setNotice("Feed load nahi ho saka. Database setup check karo.");setLoading(false);return;}
-  setPosts((data??[]) as unknown as Post[]);setLoading(false);
+  let rows=(data??[]) as unknown as Post[];
+  const requestedPostId=new URLSearchParams(window.location.search).get("post");
+  if(requestedPostId&&!rows.some(post=>post.id===requestedPostId)){
+   const {data:targetPost}=await supabase.from("posts").select("id,user_id,content,created_at,profiles!posts_user_id_fkey(display_name,username,avatar_url),post_likes(count),post_comments(count)").eq("id",requestedPostId).maybeSingle();
+   if(targetPost)rows=[targetPost as unknown as Post,...rows];
+  }
+  setPosts(rows);setLoading(false);
  },[supabase]);
  useEffect(()=>{let activeEffect=true;async function init(){
   if(!supabase){setLoading(false);return;}
@@ -50,6 +56,14 @@ export default function HomePage(){
    .subscribe();
   return()=>{active=false;void supabase.removeChannel(channel);};
  },[supabase,userId]);
+
+ useEffect(()=>{
+  if(loading||!posts.length)return;
+  const requestedPostId=new URLSearchParams(window.location.search).get("post");
+  if(!requestedPostId)return;
+  const target=document.getElementById("post-"+requestedPostId);
+  if(target){target.scrollIntoView({behavior:"smooth",block:"center"});target.classList.add("notification-target");}
+ },[loading,posts]);
  const filtered=useMemo(()=>trends.filter(t=>t.name.toLowerCase().includes(search.toLowerCase())),[search]);
  async function publish(){
   const content=draft.trim();if(!content)return;
@@ -87,7 +101,7 @@ export default function HomePage(){
    {notice&&<p className="inline-notice" role="status">{notice}</p>}<div className="feed-heading"><h2>Latest posts</h2><button className="text-button" onClick={()=>{setLoading(true);void loadFeed()}}>Refresh feed ↻</button></div>
    <div className="feed-list">{loading?<div className="post card"><p className="post-copy">Loading FutureNet feed…</p></div>:posts.length===0?<div className="post card empty-feed"><div className="empty-feed-icon">✦</div><h2>Be the first to post.</h2><p>FutureNet ka real feed ready hai. Sign in karke apni pehli post share karo.</p><Link className="primary-button empty-feed-link" href={userId?"/profile/setup":"/login"}>{userId?"Complete your profile":"Sign in to get started"} ↗</Link></div>:posts.map(post=>{
     const name=post.profiles?.display_name??"FutureNet member",liked=likes.includes(post.id),likeCount=post.post_likes?.[0]?.count??0,commentCount=post.post_comments?.[0]?.count??0;
-    return <article className="post card" key={post.id}><div className="post-header"><div className="avatar violet" style={post.profiles?.avatar_url?{backgroundImage:`url("${post.profiles.avatar_url}")`}:undefined}>{post.profiles?.avatar_url?null:initials(name)}</div><div className="post-author"><strong>{post.profiles?.username?<Link href={`/u/${post.profiles.username}`}>{name}</Link>:name}</strong><span>{post.profiles?.username?"@"+post.profiles.username:"@member"} · {ago(post.created_at)}</span></div><button className="more-button" aria-label="Post options">···</button></div><p className="post-copy">{post.content}</p><div className="post-stats"><span>{formatCount(likeCount)} appreciations</span><span>{formatCount(commentCount)} comments</span></div><div className="post-actions"><button className={liked?"post-action selected":"post-action"} onClick={()=>void toggleLike(post.id)}><span>{liked?"♥":"♡"}</span> Appreciate</button><button className="post-action" onClick={()=>void showComments(post.id)}><span>◯</span> Comment</button><button className="post-action" onClick={()=>setNotice("Post sharing will be added with privacy and link controls.")}><span>↗</span> Share</button></div>
+    return <article id={"post-"+post.id} className="post card" key={post.id}><div className="post-header"><div className="avatar violet" style={post.profiles?.avatar_url?{backgroundImage:`url("${post.profiles.avatar_url}")`}:undefined}>{post.profiles?.avatar_url?null:initials(name)}</div><div className="post-author"><strong>{post.profiles?.username?<Link href={`/u/${post.profiles.username}`}>{name}</Link>:name}</strong><span>{post.profiles?.username?"@"+post.profiles.username:"@member"} · {ago(post.created_at)}</span></div><button className="more-button" aria-label="Post options">···</button></div><p className="post-copy">{post.content}</p><div className="post-stats"><span>{formatCount(likeCount)} appreciations</span><span>{formatCount(commentCount)} comments</span></div><div className="post-actions"><button className={liked?"post-action selected":"post-action"} onClick={()=>void toggleLike(post.id)}><span>{liked?"♥":"♡"}</span> Appreciate</button><button className="post-action" onClick={()=>void showComments(post.id)}><span>◯</span> Comment</button><button className="post-action" onClick={()=>setNotice("Post sharing will be added with privacy and link controls.")}><span>↗</span> Share</button></div>
     {openComments.includes(post.id)&&<div className="comments-panel">{(comments[post.id]??[]).map(comment=><div className="comment-row" key={comment.id}><strong>{comment.profiles?.display_name??"Member"}</strong><span>{comment.content}</span></div>)}<div className="comment-compose"><input aria-label="Write a comment" value={commentText[post.id]??""} onChange={e=>setCommentText(old=>({...old,[post.id]:e.target.value.slice(0,1000)}))} placeholder={userId?"Write a comment…":"Sign in to comment"}/><button onClick={()=>void sendComment(post.id)} disabled={commenting===post.id||!(commentText[post.id]??"").trim()}>{commenting===post.id?"…":"Send"}</button></div></div>}</article>;
    })}</div><p className="demo-caption">FutureNet Social · Real text posts, appreciations and comments</p>
   </section>
