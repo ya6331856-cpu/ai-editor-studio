@@ -23,6 +23,7 @@ export default function NotificationsPage() {
   const [actors, setActors] = useState<Record<string, Actor>>({});
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [markingAllRead, setMarkingAllRead] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [notice, setNotice] = useState("");
 
@@ -89,14 +90,20 @@ export default function NotificationsPage() {
   }
 
   async function markAllRead() {
-    if (!supabase || !userId) return;
-    const unreadIds = items.filter(item => !item.read_at).map(item => item.id);
-    if (!unreadIds.length) return;
-    const readAt = new Date().toISOString();
-    const { error } = await supabase.from("notifications").update({ read_at: readAt })
-      .eq("recipient_id", userId).is("read_at", null);
-    if (error) { setNotice("Saari notifications read mark nahi ho paayi. Dobara try karo."); return; }
-    setItems(current => current.map(item => item.read_at ? item : { ...item, read_at: readAt }));
+    if (!supabase || !userId || markingAllRead || !items.some(item => !item.read_at)) return;
+    setMarkingAllRead(true);
+    try {
+      const readAt = new Date().toISOString();
+      const { error } = await supabase.from("notifications").update({ read_at: readAt })
+        .eq("recipient_id", userId).is("read_at", null);
+      if (error) { setNotice("Saari notifications read mark nahi ho paayi. Dobara try karo."); return; }
+      setItems(current => current.map(item => item.read_at ? item : { ...item, read_at: readAt }));
+      setNotice("");
+    } catch {
+      setNotice("Network issue ki wajah se notifications update nahi hui. Dobara try karo.");
+    } finally {
+      setMarkingAllRead(false);
+    }
   }
 
   function notificationHref(item: NoticeRow, actor: Actor | null) {
@@ -113,7 +120,7 @@ export default function NotificationsPage() {
   return <main className="notifications-page">
     <header><Link href="/" className="brand">FutureNet <b>Social</b></Link><Link href="/">Home feed</Link></header>
     <section className="notifications-content">
-      <div className="notifications-heading"><div><span className="eyebrow">YOUR ACTIVITY</span><h1>Notifications</h1></div><div className="notifications-heading-actions"><span>{items.filter(item => !item.read_at).length} unread</span>{items.some(item => !item.read_at) && <button type="button" className="notifications-refresh" onClick={() => void markAllRead()}>Mark all read</button>}</div></div>
+      <div className="notifications-heading"><div><span className="eyebrow">YOUR ACTIVITY</span><h1>Notifications</h1></div><div className="notifications-heading-actions"><span>{items.filter(item => !item.read_at).length} unread</span>{items.some(item => !item.read_at) && <button type="button" className="notifications-refresh" onClick={() => void markAllRead()} disabled={markingAllRead}>{markingAllRead ? "Updating…" : "Mark all read"}</button>}</div></div>
       {notice && <p role="status" className="notifications-notice">{notice}</p>}
       {loading ? <p className="notifications-muted">Loading notifications…</p> : items.length === 0 ? <div className="notifications-empty"><h2>You&apos;re all caught up.</h2><p>New follows and private message alerts will appear here.</p></div> :
         <div className="notifications-list">{items.map(item => {
