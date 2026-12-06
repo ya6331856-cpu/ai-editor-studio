@@ -39,3 +39,11 @@ npm run build
 - Keep creator earnings and payout status transparent; never promise guaranteed income.
 - Add paid services only after explicit approval.
 - Build in small, tested stages before connecting real users or production services.
+
+
+### Private voice notes
+- Direct-message voice notes use the private `voice-notes` Storage bucket (10 MB max; WebM, MP4, OGG, MP3).
+- Recordings are limited to 120 seconds in the web client, uploaded under `<conversation-id>/<sender-user-id>/<random-file>`, and played through short-lived signed URLs after membership authorization.
+- `messages` stores a `voice` message type, storage path, MIME type, and duration; text messages retain their existing 1–4,000 character validation.
+- Storage RLS restricts uploads to authenticated conversation members, reads to conversation members, and deletion to the uploading sender. No public audio URLs are used.
+- Browser microphone permission and MediaRecorder support are required. Voice-note flow still needs an end-to-end test with two real accounts before launch.
