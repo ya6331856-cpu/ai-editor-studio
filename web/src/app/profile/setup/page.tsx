@@ -123,15 +123,18 @@ export default function ProfileSetupPage() {
         if (uploadError) throw uploadError;
         nextAvatarUrl = supabase.storage.from("avatars").getPublicUrl(uploadedPath).data.publicUrl;
       }
-      const { error: updateError } = await supabase.from("profiles").update({
+      const { data: updatedProfile, error: updateError } = await supabase.from("profiles").update({
         username: normalizedUsername,
         display_name: normalizedName,
         bio: normalizedBio,
         website_url: normalizedWebsite || null,
         avatar_url: nextAvatarUrl,
         updated_at: new Date().toISOString(),
-      }).eq("id", userId);
+      }).eq("id", userId).select("id").maybeSingle();
       if (updateError) throw updateError;
+      if (!updatedProfile) {
+        throw new Error("Profile record nahi mila. Page refresh karke dobara try karo.");
+      }
 
       if (uploadedPath && avatarUrl) {
         const oldPath = avatarUrl.split("/avatars/")[1]?.split("?")[0];
