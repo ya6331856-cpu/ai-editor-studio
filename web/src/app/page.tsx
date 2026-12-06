@@ -21,9 +21,22 @@ export default function HomePage(){
  const configured=isSupabaseConfigured(),supabase=useMemo(()=>configured?createClient():null,[configured]);
  const loadFeed=useCallback(async()=>{
   if(!supabase){setLoading(false);return;}
-  const {data,error}=await supabase.from("posts").select("id,user_id,content,created_at,profiles!posts_user_id_fkey(display_name,username,avatar_url),post_likes(count),post_comments(count)").order("created_at",{ascending:false}).limit(40);
+  const {data:{user}}=await supabase.auth.getUser();
+  let followedIds:string[]=[];
+  if(user){
+   const {data:follows}=await supabase.from("follows").select("following_id").eq("follower_id",user.id);
+   followedIds=(follows??[]).map(row=>row.following_id);
+  }
+  const baseQuery=supabase.from("posts").select("id,user_id,content,created_at,profiles!posts_user_id_fkey(display_name,username,avatar_url),post_likes(count),post_comments(count)").order("created_at",{ascending:false}).limit(40);
+  const followedQuery=user&&[...followedIds,user.id].length
+   ?supabase.from("posts").select("id,user_id,content,created_at,profiles!posts_user_id_fkey(display_name,username,avatar_url),post_likes(count),post_comments(count)").in("user_id",[...new Set([...followedIds,user.id])]).order("created_at",{ascending:false}).limit(40)
+   :Promise.resolve({data:[],error:null});
+  const [{data,error},{data:followedData,error:followedError}]=await Promise.all([baseQuery,followedQuery]);
   if(error){setNotice("Feed load nahi ho saka. Database setup check karo.");setLoading(false);return;}
-  let rows=(data??[]) as unknown as Post[];
+  if(followedError)setNotice("Following posts ka latest data load nahi ho saka.");
+  const merged=new Map<string,Post>();
+  for(const post of [...((data??[]) as unknown as Post[]),...((followedData??[]) as unknown as Post[])])merged.set(post.id,post);
+  let rows=[...merged.values()].sort((a,b)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime());
   const requestedPostId=new URLSearchParams(window.location.search).get("post");
   if(requestedPostId&&!rows.some(post=>post.id===requestedPostId)){
    const {data:targetPost}=await supabase.from("posts").select("id,user_id,content,created_at,profiles!posts_user_id_fkey(display_name,username,avatar_url),post_likes(count),post_comments(count)").eq("id",requestedPostId).maybeSingle();
