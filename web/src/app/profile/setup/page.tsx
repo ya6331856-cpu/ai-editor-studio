@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
@@ -19,17 +19,15 @@ export default function ProfileSetupPage() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState("");
+  const avatarPreviewRef = useRef("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  useEffect(() => {
-    if (!avatarFile) { setAvatarPreview(""); return; }
-    const preview = URL.createObjectURL(avatarFile);
-    setAvatarPreview(preview);
-    return () => URL.revokeObjectURL(preview);
-  }, [avatarFile]);
+  useEffect(() => () => {
+    if (avatarPreviewRef.current) URL.revokeObjectURL(avatarPreviewRef.current);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -81,6 +79,10 @@ export default function ProfileSetupPage() {
       return;
     }
     setError("");
+    if (avatarPreviewRef.current) URL.revokeObjectURL(avatarPreviewRef.current);
+    const preview = URL.createObjectURL(file);
+    avatarPreviewRef.current = preview;
+    setAvatarPreview(preview);
     setAvatarFile(file);
   }
 
