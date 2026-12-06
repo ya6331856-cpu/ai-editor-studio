@@ -1,0 +1,184 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+
+type Person = { id: string; username: string | null; display_name: string; avatar_url: string | null };
+type ParticipantRow = { conversation_id: string; user_id: string; last_read_at: string | null; profiles: Person | null };
+type Message = { id: string; conversation_id: string; sender_id: string; body: string; created_at: string; edited_at: string | null };
+type Conversation = { id: string; updated_at: string; person: Person; lastMessage: Message | null; otherReadAt: string | null };
+const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? "").join("") || "FN";
+const time = (value: string) => new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit" }).format(new Date(value));
+
+export default function MessagesPage() {
+  const searchParams = useSearchParams();
+  const requestedId = searchParams.get("with");
+  const [userId, setUserId] = useState("");
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [selectedId, setSelectedId] = useState("");
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [draft, setDraft] = useState("");
+  const [search, setSearch] = useState("");
+  const [results, setResults] = useState<Person[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [messagesLoading, setMessagesLoading] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [notice, setNotice] = useState("");
+  const configured = isSupabaseConfigured();
+  const supabase = useMemo(() => configured ? createClient() : null, [configured]);
+  const selected = conversations.find(item => item.id === selectedId) ?? null;
+
+  const loadConversations = useCallback(async (uid: string) => {
+    if (!supabase) return;
+    const { data: ownRows, error: ownError } = await supabase.from("conversation_participants")
+      .select("conversation_id,last_read_at").eq("user_id", uid);
+    if (ownError) { setNotice("Chats load nahi ho sake. Database permissions check karo."); return; }
+    const ids = (ownRows ?? []).map(row => row.conversation_id);
+    if (!ids.length) { setConversations([]); setLoading(false); return; }
+    const [{ data: conversationRows }, { data: participantRows }, { data: messageRows }] = await Promise.all([
+      supabase.from("conversations").select("id,updated_at").in("id", ids),
+      supabase.from("conversation_participants")
+        .select("conversation_id,user_id,last_read_at,profiles!conversation_participants_user_id_fkey(id,username,display_name,avatar_url)")
+        .in("conversation_id", ids),
+      supabase.from("messages").select("id,conversation_id,sender_id,body,created_at,edited_at")
+        .in("conversation_id", ids).order("created_at", { ascending: false }).limit(250)
+    ]);
+    const latest = new Map<string, Message>();
+    for (const message of (messageRows ?? []) as Message[]) if (!latest.has(message.conversation_id)) latest.set(message.conversation_id, message);
+    const built: Conversation[] = [];
+    for (const row of (participantRows ?? []) as unknown as ParticipantRow[]) {
+      if (row.user_id === uid || !row.profiles) continue;
+      const conversation = (conversationRows ?? []).find(item => item.id === row.conversation_id);
+      if (!conversation) continue;
+      const ownRead = (ownRows ?? []).find(item => item.conversation_id === row.conversation_id)?.last_read_at ?? null;
+      built.push({ id: row.conversation_id, updated_at: conversation.updated_at, person: row.profiles,
+        lastMessage: latest.get(row.conversation_id) ?? null, otherReadAt: ownRead ? row.last_read_at : row.last_read_at });
+    }
+    built.sort((a, b) => new Date(b.lastMessage?.created_at ?? b.updated_at).getTime() - new Date(a.lastMessage?.created_at ?? a.updated_at).getTime());
+    setConversations(built);
+    setSelectedId(current => current || requestedId || built[0]?.id || "");
+    setLoading(false);
+  }, [supabase, requestedId]);
+
+  useEffect(() => {
+    let active = true;
+    async function init() {
+      if (!supabase) { setNotice("Messaging service abhi connected nahi hai."); setLoading(false); return; }
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!active) return;
+      if (!user) { setLoading(false); setNotice("Private messages dekhne ke liye sign in karo."); return; }
+      setUserId(user.id);
+      await loadConversations(user.id);
+    }
+    void init();
+    return () => { active = false; };
+  }, [supabase, loadConversations]);
+
+  useEffect(() => {
+    if (!supabase || !userId || !selectedId) { setMessages([]); return; }
+    let active = true;
+    async function loadMessages() {
+      setMessagesLoading(true);
+      const { data, error } = await supabase.from("messages")
+        .select("id,conversation_id,sender_id,body,created_at,edited_at")
+        .eq("conversation_id", selectedId).order("created_at", { ascending: true }).limit(300);
+      if (!active) return;
+      if (error) setNotice("Messages load nahi ho sake.");
+      else setMessages((data ?? []) as Message[]);
+      setMessagesLoading(false);
+      await supabase.from("conversation_participants").update({ last_read_at: new Date().toISOString() })
+        .eq("conversation_id", selectedId).eq("user_id", userId);
+    }
+    void loadMessages();
+    const channel = supabase.channel("dm-" + selectedId)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: "conversation_id=eq." + selectedId },
+        payload => {
+          const incoming = payload.new as Message;
+          if (active) setMessages(current => current.some(item => item.id === incoming.id) ? current : [...current, incoming]);
+          if (incoming.sender_id !== userId) void supabase.from("conversation_participants")
+            .update({ last_read_at: new Date().toISOString() }).eq("conversation_id", selectedId).eq("user_id", userId);
+        }).subscribe();
+    return () => { active = false; void supabase.removeChannel(channel); };
+  }, [supabase, selectedId, userId]);
+
+  useEffect(() => {
+    if (!supabase || !userId || search.trim().length < 2) { setResults([]); return; }
+    let active = true;
+    const safe = search.trim().replace(/[^a-zA-Z0-9_ .-]/g, "").slice(0, 40);
+    if (safe.length < 2) { setResults([]); return; }
+    void supabase.from("profiles").select("id,username,display_name,avatar_url")
+      .neq("id", userId).or("username.ilike.%"+safe+"%,display_name.ilike.%"+safe+"%").limit(8)
+      .then(({ data, error }) => { if (active) setResults(error ? [] : (data ?? []) as Person[]); });
+    return () => { active = false; };
+  }, [supabase, userId, search]);
+
+  async function startConversation(person: Person) {
+    if (!supabase || !userId) { setNotice("Sign in karke private chat shuru karo."); return; }
+    setNotice("");
+    const directKey = [userId, person.id].sort().join(":");
+    let conversationId = "";
+    const { data: created, error: createError } = await supabase.from("conversations")
+      .insert({ direct_key: directKey, created_by: userId }).select("id").single();
+    if (created?.id) conversationId = created.id;
+    else if (createError?.code === "23505") {
+      const { data: existing } = await supabase.from("conversations").select("id").eq("direct_key", directKey).maybeSingle();
+      conversationId = existing?.id ?? "";
+    } else { setNotice("Chat create nahi hui. Dobara try karo."); return; }
+    if (!conversationId) { setNotice("Conversation open nahi ho saki."); return; }
+    const { data: existingMembers } = await supabase.from("conversation_participants")
+      .select("user_id").eq("conversation_id", conversationId);
+    const memberIds = new Set((existingMembers ?? []).map(row => row.user_id));
+    const missing = [userId, person.id].filter(id => !memberIds.has(id));
+    if (missing.length) {
+      const { error } = await supabase.from("conversation_participants")
+        .insert(missing.map(id => ({ conversation_id: conversationId, user_id: id })));
+      if (error) { setNotice("Chat participants add nahi ho sake."); return; }
+    }
+    await loadConversations(userId);
+    setSelectedId(conversationId);
+    setSearch(""); setResults([]);
+  }
+
+  async function sendMessage() {
+    const body = draft.trim();
+    if (!body || !supabase || !userId || !selectedId) return;
+    setSending(true); setNotice("");
+    const { data, error } = await supabase.from("messages")
+      .insert({ conversation_id: selectedId, sender_id: userId, body })
+      .select("id,conversation_id,sender_id,body,created_at,edited_at").single();
+    if (error) setNotice("Message send nahi hua. Connection check karke retry karo.");
+    else {
+      setDraft("");
+      setMessages(current => current.some(item => item.id === data.id) ? current : [...current, data as Message]);
+      await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", selectedId);
+      await loadConversations(userId);
+      setSelectedId(selectedId);
+    }
+    setSending(false);
+  }
+
+  if (!userId && !loading) return <main className="messages-page"><header className="messages-top"><Link className="brand" href="/"><span className="brand-mark">F</span><span>FutureNet <b>Social</b></span></Link><Link className="header-auth-link" href="/login">Sign in</Link></header><section className="messages-empty"><div className="messages-empty-icon">✉</div><h1>Your private space.</h1><p>Private one-to-one conversations FutureNet par yahan milengi.</p><Link className="primary-button" href="/login">Sign in to continue ↗</Link></section></main>;
+
+  return <main className="messages-page">
+    <header className="messages-top"><Link className="brand" href="/"><span className="brand-mark">F</span><span>FutureNet <b>Social</b></span></Link><span className="messages-label">PRIVATE MESSAGES</span><Link className="header-auth-link" href="/">Home feed</Link></header>
+    {notice && <p className="messages-notice" role="status">{notice}</p>}
+    <section className="messages-layout">
+      <aside className="messages-sidebar">
+        <div className="messages-sidebar-head"><div><span className="eyebrow">YOUR INBOX</span><h1>Messages</h1></div><span className="messages-count">{conversations.length}</span></div>
+        <label className="messages-search"><span>⌕</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Find someone by name or @username" aria-label="Find a person"/></label>
+        {results.length > 0 && <div className="message-search-results">{results.map(person => <button key={person.id} onClick={() => void startConversation(person)}><span className="message-avatar">{person.avatar_url ? <img src={person.avatar_url} alt=""/> : initials(person.display_name)}</span><span><strong>{person.display_name}</strong><small>@{person.username ?? "member"}</small></span><b>＋</b></button>)}</div>}
+        <div className="conversation-list">{loading ? <p className="messages-muted">Loading inbox…</p> : conversations.length === 0 ? <p className="messages-muted">Abhi koi chat nahi hai. Search karke kisi member ko message bhejo.</p> : conversations.map(item => <button key={item.id} className={selectedId === item.id ? "conversation-item active" : "conversation-item"} onClick={() => setSelectedId(item.id)}><span className="message-avatar">{item.person.avatar_url ? <img src={item.person.avatar_url} alt=""/> : initials(item.person.display_name)}</span><span className="conversation-copy"><strong>{item.person.display_name}</strong><small>{item.lastMessage?.body ?? "Start your conversation"}</small></span><span className="conversation-time">{item.lastMessage ? time(item.lastMessage.created_at) : ""}</span></button>)}</div>
+        <Link className="messages-back-link" href="/">← Back to feed</Link>
+      </aside>
+      <section className="chat-panel">
+        {selected ? <><header className="chat-header"><span className="message-avatar large">{selected.person.avatar_url ? <img src={selected.person.avatar_url} alt=""/> : initials(selected.person.display_name)}</span><div><strong>{selected.person.display_name}</strong><small>@{selected.person.username ?? "member"}</small></div>{selected.person.username && <Link href={"/u/"+selected.person.username}>View profile ↗</Link>}</header>
+          <div className="chat-history">{messagesLoading ? <p className="messages-muted">Loading messages…</p> : messages.length === 0 ? <div className="chat-start"><span>✦</span><strong>Say hello.</strong><p>Your private conversation starts here.</p></div> : messages.map(message => <div key={message.id} className={message.sender_id === userId ? "message-bubble own" : "message-bubble"}><p>{message.body}</p><time>{time(message.created_at)}</time></div>)}</div>
+          <form className="message-composer" onSubmit={event => { event.preventDefault(); void sendMessage(); }}><textarea value={draft} onChange={event => setDraft(event.target.value.slice(0,4000))} placeholder="Write a private message…" rows={1} maxLength={4000} aria-label="Write a private message"/><button type="submit" disabled={sending || !draft.trim()}>{sending ? "…" : "Send ↗"}</button></form>
+        </> : <div className="chat-empty"><div className="messages-empty-icon">✉</div><h2>Choose a conversation.</h2><p>Search a FutureNet member to start a private chat.</p></div>}
+      </section>
+    </section>
+    <p className="messages-footnote">Private messages · Do not share passwords, OTPs or payment PINs in chat.</p>
+  </main>;
+}
