@@ -1,8 +1,8 @@
 export const navigation = [
   { label: "Home", icon: "⌂", href: "/" },
   { label: "Explore", icon: "⌕", href: "#explore" },
+  { label: "Create", icon: "+", href: "#create" },
   { label: "Messages", icon: "✉", href: "#messages" },
-  { label: "Creator studio", icon: "▧", href: "#creator" },
   { label: "Profile", icon: "◉", href: "#profile" },
 ] as const;
 
