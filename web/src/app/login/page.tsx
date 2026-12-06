@@ -10,7 +10,7 @@ type Mode = "signin" | "signup";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("signup");
+  const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
@@ -127,7 +127,7 @@ export default function LoginPage() {
 
         {!otpStep && (
           <div className="auth-tabs" role="tablist" aria-label="Account action">
-            <button type="button" role="tab" aria-selected={mode === "signup"} className={mode === "signup" ? "active" : ""} onClick={() => changeMode("signup")}>Create account</button>
+            <button type="button" role="tab" aria-selected={false} disabled title="Sign-up will open after the Terms and Privacy Policy are published.">Sign-up paused</button>
             <button type="button" role="tab" aria-selected={mode === "signin"} className={mode === "signin" ? "active" : ""} onClick={() => changeMode("signin")}>Sign in</button>
           </div>
         )}
@@ -160,7 +160,7 @@ export default function LoginPage() {
         {error && <p className="auth-message error" role="alert">{error}</p>}
 
         <p className="auth-legal">
-          This is an early-access preview. Terms and Privacy Policy will be published before the public launch.
+          Account creation is temporarily paused until the Terms and Privacy Policy are published. Existing members can still sign in.
         </p>
         <p className="auth-back"><Link href="/">← Back to preview</Link></p>
       </section>
