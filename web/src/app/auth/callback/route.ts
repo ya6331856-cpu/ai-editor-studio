@@ -1,13 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getSafeInternalPath } from "@/lib/supabase/redirect";
 
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code");
-  const next = request.nextUrl.searchParams.get("next");
-  const safeNext =
-    next && next.startsWith("/") && !next.startsWith("//") && !next.includes("\\")
-      ? next
-      : "/";
+  const safeNext = getSafeInternalPath(request.nextUrl.searchParams.get("next"));
 
   if (!code) {
     return NextResponse.redirect(new URL("/auth/error", request.url));
