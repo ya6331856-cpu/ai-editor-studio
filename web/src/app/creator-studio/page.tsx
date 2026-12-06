@@ -8,7 +8,7 @@ type Post={id:string;content:string;created_at:string;post_likes:{count:number}[
 const compact=(n:number|string)=>typeof n==="string"?n:n>=1e6?(n/1e6).toFixed(1)+"M":n>=1e3?(n/1e3).toFixed(1)+"K":String(n);
 export default function CreatorStudioPage(){
  const router=useRouter();const [profile,setProfile]=useState<Profile|null>(null);const [posts,setPosts]=useState<Post[]>([]);
- const [stats,setStats]=useState<(number|string)[]>([0,0,0]);const [loading,setLoading]=useState(true);const [refreshing,setRefreshing]=useState(false);const [notice,setNotice]=useState("");const [postsError,setPostsError]=useState(false);
+ const [stats,setStats]=useState<(number|string)[]>([0,0,0,0,0]);const [audienceHistory,setAudienceHistory]=useState<number[]>([0,0,0,0]);const [loading,setLoading]=useState(true);const [refreshing,setRefreshing]=useState(false);const [notice,setNotice]=useState("");const [postsError,setPostsError]=useState(false);
  const inFlight=useRef(false);const active=useRef(true);
  const loadDashboard=useCallback(async(quiet=false)=>{
   if(inFlight.current)return;inFlight.current=true;
@@ -18,18 +18,24 @@ export default function CreatorStudioPage(){
    const db=createClient();const {data:{user},error:authError}=await db.auth.getUser();
    if(!active.current)return;if(authError)throw authError;
    if(!user){router.replace("/login");return;}
-   const [p,recent,followers,following]=await Promise.all([
+   const since=new Date(Date.now()-28*24*60*60*1000).toISOString();
+   const [p,recent,followers,following,appreciations,comments,newFollowers]=await Promise.all([
     db.from("profiles").select("username,display_name,avatar_url").eq("id",user.id).maybeSingle(),
     db.from("posts").select("id,content,created_at,post_likes(count),post_comments(count)",{count:"exact"}).eq("user_id",user.id).order("created_at",{ascending:false}).limit(5),
     db.from("follows").select("follower_id",{count:"exact",head:true}).eq("following_id",user.id),
-    db.from("follows").select("following_id",{count:"exact",head:true}).eq("follower_id",user.id)
+    db.from("follows").select("following_id",{count:"exact",head:true}).eq("follower_id",user.id),
+    db.from("post_likes").select("post_id,posts!inner(user_id)",{count:"exact",head:true}).eq("posts.user_id",user.id),
+    db.from("post_comments").select("post_id,posts!inner(user_id)",{count:"exact",head:true}).eq("posts.user_id",user.id),
+    db.from("follows").select("created_at").eq("following_id",user.id).gte("created_at",since).order("created_at",{ascending:true}).limit(500)
    ]);
    if(!active.current)return;
    if(p.error){setNotice("Profile details load nahi ho paaye. Refresh karke dobara try karo.");return;}
    if(!p.data){router.replace("/profile/setup");return;}
    setProfile(p.data as Profile);setPostsError(Boolean(recent.error));setPosts((recent.data??[]) as unknown as Post[]);
-   setStats([recent.error?"—":recent.count??0,followers.error?"—":followers.count??0,following.error?"—":following.count??0]);
-   setNotice(recent.error||followers.error||following.error?"Kuch creator statistics abhi load nahi ho paaye.":"");
+   setStats([recent.error?"—":recent.count??0,followers.error?"—":followers.count??0,following.error?"—":following.count??0,appreciations.error?"—":appreciations.count??0,comments.error?"—":comments.count??0]);
+   const weekly=[0,0,0,0];for(const item of newFollowers.data??[]){const age=Date.now()-new Date(item.created_at).getTime();const index=3-Math.min(3,Math.floor(age/(7*24*60*60*1000)));weekly[index]++;}
+   setAudienceHistory(weekly);
+   setNotice(recent.error||followers.error||following.error||appreciations.error||comments.error||newFollowers.error?"Kuch creator statistics abhi load nahi ho paaye.":"");
   }catch{if(active.current)setNotice("Network issue ki wajah se Creator Studio refresh nahi ho saka.");}
   finally{inFlight.current=false;if(active.current){setLoading(false);setRefreshing(false);}}
  },[router]);
@@ -47,7 +53,8 @@ export default function CreatorStudioPage(){
   {!profile&&notice&&<Link className="creator-studio-back" href="/profile">Return to your profile ↗</Link>}
   {profile&&<section className="creator-studio-identity"><div className="creator-studio-avatar" style={profile.avatar_url?{backgroundImage:'url("'+profile.avatar_url+'")'}:undefined}>{profile.avatar_url?null:profile.display_name.slice(0,1).toUpperCase()}</div><div><strong>{profile.display_name}</strong><span>@{profile.username??"member"}</span></div><Link href="/profile/setup">Edit profile ↗</Link></section>}
   {profile&&<>
-  <section className="creator-studio-metrics"><article><span>Published posts</span><strong>{compact(stats[0])}</strong><small>All time</small></article><article><span>Followers</span><strong>{compact(stats[1])}</strong><small>Current audience</small></article><article><span>Following</span><strong>{compact(stats[2])}</strong><small>People you follow</small></article></section>
+  <section className="creator-studio-metrics"><article><span>Published posts</span><strong>{compact(stats[0])}</strong><small>All time</small></article><article><span>Followers</span><strong>{compact(stats[1])}</strong><small>Current audience</small></article><article><span>Following</span><strong>{compact(stats[2])}</strong><small>People you follow</small></article><article><span>Appreciations</span><strong>{compact(stats[3])}</strong><small>Across your posts</small></article><article><span>Comments</span><strong>{compact(stats[4])}</strong><small>Across your posts</small></article></section>
+  <section className="creator-studio-section creator-studio-audience"><div className="creator-studio-section-head"><div><span>AUDIENCE GROWTH</span><h2>New followers · 28 days</h2></div><strong>{compact(audienceHistory.reduce((sum,n)=>sum+n,0))} new</strong></div><div className="creator-studio-growth" role="img" aria-label={"New followers over four weeks: "+audienceHistory.map((n,i)=>"week "+(i+1)+", "+n).join("; ")}>{audienceHistory.map((count,index)=><div className="creator-studio-growth-week" key={index}><strong>{compact(count)}</strong><div className="creator-studio-growth-track"><span style={{height:Math.max(8,count/Math.max(...audienceHistory,1)*100)+"%"}}/></div><small>Week {index+1}</small></div>)}</div><p className="creator-studio-growth-note">Based on follow dates saved in FutureNet. This is new followers, not total audience change.</p></section>
   <section className="creator-studio-section"><div className="creator-studio-section-head"><div><span>YOUR CONTENT</span><h2>Recent posts</h2></div><Link href="/create">Create a post ↗</Link></div>
    {postsError?<div className="creator-studio-empty" role="alert"><strong>Posts could not be loaded.</strong><p>Please refresh the page and try again. Your posts have not been deleted.</p></div>:posts.length===0?<div className="creator-studio-empty"><strong>Your creator journey starts here.</strong><p>Share your first text post and it will appear here.</p><Link href="/create">Create a post ↗</Link></div>:<div className="creator-studio-posts">{posts.map(post=><article key={post.id}><div><span>{new Date(post.created_at).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}</span><p>{post.content}</p></div><div className="creator-studio-post-stats"><span>{post.post_likes?.[0]?.count??0} appreciations</span><span>{post.post_comments?.[0]?.count??0} comments</span></div></article>)}</div>}
   </section>
