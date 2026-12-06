@@ -118,7 +118,7 @@ export default function MessagesPage() {
     async function loadMessages() {
       setMessagesLoading(true);
       const { data, error } = await supabase.from("messages")
-        .select("id,conversation_id,sender_id,body,created_at,edited_at")
+        .select("id,conversation_id,sender_id,body,created_at,edited_at,message_type,media_path,media_mime_type,duration_ms")
         .eq("conversation_id", selectedId).order("created_at", { ascending: true }).limit(300);
       if (!active) return;
       if (error) setNotice("Messages load nahi ho sake.");
