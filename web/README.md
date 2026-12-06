@@ -79,3 +79,12 @@ The public account launch should wait until FutureNet Terms and Privacy Policy a
 - Signed-in members can follow and unfollow other members; self-follow is blocked.
 - Follow relationships are protected by Supabase Row Level Security.
 - Profile editing remains available at `/profile/setup`.
+
+
+## Profile photos and connection lists
+
+- Members can update their display name, username, bio, website, and profile photo.
+- Avatar images are limited to JPG, PNG, or WebP and 2 MB.
+- Public avatar files are stored in the `avatars` bucket; uploads and deletes are restricted to the signed-in user's own UUID folder.
+- Profile pages display clickable Followers and Following lists.
+- The profile editor uploads a new photo before updating the profile and attempts to clean up the previous owned avatar.
