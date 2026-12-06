@@ -34,7 +34,7 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
-        run: npm install
+        run: npm ci
       - name: Dependency security audit (report only)
         run: |
           npm audit --json > /tmp/futurenet-npm-audit.json || true
