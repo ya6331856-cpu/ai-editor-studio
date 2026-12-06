@@ -7,7 +7,7 @@ import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
 type Person = { id: string; username: string | null; display_name: string; avatar_url: string | null };
 type ParticipantRow = { conversation_id: string; user_id: string; last_read_at: string | null; profiles: Person | null };
-type Message = { id: string; conversation_id: string; sender_id: string; body: string; created_at: string; edited_at: string | null };
+type Message = { id: string; conversation_id: string; sender_id: string; body: string; created_at: string; edited_at: string | null; message_type: "text" | "voice"; media_path: string | null; media_mime_type: string | null; duration_ms: number | null };
 type Conversation = { id: string; updated_at: string; person: Person; lastMessage: Message | null; otherReadAt: string | null };
 const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? "").join("") || "FN";
 const time = (value: string) => new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit" }).format(new Date(value));
@@ -26,6 +26,14 @@ export default function MessagesPage() {
   const [notice, setNotice] = useState("");
   const [otherOnline, setOtherOnline] = useState(false);
   const [otherTyping, setOtherTyping] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [uploadingVoice, setUploadingVoice] = useState(false);
+  const [audioUrls, setAudioUrls] = useState<Record<string, string>>({});
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const recordingStartedRef = useRef(0);
+  const recordingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const realtimeChannelRef = useRef<RealtimeChannel | null>(null);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const typingActiveRef = useRef(false);
@@ -71,7 +79,7 @@ export default function MessagesPage() {
       supabase.from("conversation_participants")
         .select("conversation_id,user_id,last_read_at,profiles!conversation_participants_user_id_fkey(id,username,display_name,avatar_url)")
         .in("conversation_id", ids),
-      supabase.from("messages").select("id,conversation_id,sender_id,body,created_at,edited_at")
+      supabase.from("messages").select("id,conversation_id,sender_id,body,created_at,edited_at,message_type,media_path,media_mime_type,duration_ms")
         .in("conversation_id", ids).order("created_at", { ascending: false }).limit(250)
     ]);
     const latest = new Map<string, Message>();
@@ -164,6 +172,20 @@ export default function MessagesPage() {
   }, [supabase, selectedId, userId, loadConversations, selected?.person.id]);
 
   useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+    const voiceMessages = messages.filter(message => message.message_type === "voice" && message.media_path);
+    if (!voiceMessages.length) { setAudioUrls({}); return; }
+    void Promise.all(voiceMessages.map(async message => {
+      const { data } = await supabase.storage.from("voice-notes").createSignedUrl(message.media_path!, 3600);
+      return data?.signedUrl ? [message.id, data.signedUrl] as const : null;
+    })).then(items => {
+      if (active) setAudioUrls(Object.fromEntries(items.filter((item): item is readonly [string, string] => item !== null)));
+    });
+    return () => { active = false; };
+  }, [supabase, messages]);
+
+  useEffect(() => {
     if (!supabase || !userId || search.trim().length < 2) { setResults([]); return; }
     let active = true;
     const safe = search.trim().replace(/[^a-zA-Z0-9_ .-]/g, "").slice(0, 40);
@@ -207,6 +229,53 @@ export default function MessagesPage() {
     setSearch(""); setResults([]);
   }
 
+  async function uploadVoiceNote(blob: Blob, mimeType: string, durationMs: number) {
+    if (!supabase || !userId || !selectedId) return;
+    if (!blob.size) { setNotice("Recording empty hai. Dobara try karo."); return; }
+    if (blob.size > 10 * 1024 * 1024) { setNotice("Voice note 10 MB se badi hai. Chhoti recording bhejo."); return; }
+    setUploadingVoice(true); setNotice("");
+    const extension = mimeType.includes("mp4") ? "mp4" : mimeType.includes("ogg") ? "ogg" : mimeType.includes("mpeg") ? "mp3" : "webm";
+    const path = selectedId + "/" + userId + "/" + crypto.randomUUID() + "." + extension;
+    const { error: uploadError } = await supabase.storage.from("voice-notes").upload(path, blob, { contentType: mimeType, cacheControl: "3600", upsert: false });
+    if (uploadError) { setNotice("Voice note upload nahi hui. Bucket permissions check karo."); setUploadingVoice(false); return; }
+    const { data, error } = await supabase.from("messages").insert({ conversation_id: selectedId, sender_id: userId, body: "", message_type: "voice", media_path: path, media_mime_type: mimeType, duration_ms: Math.max(1, Math.min(120000, durationMs)) }).select("id,conversation_id,sender_id,body,created_at,edited_at,message_type,media_path,media_mime_type,duration_ms").single();
+    if (error) { await supabase.storage.from("voice-notes").remove([path]); setNotice("Voice note save nahi hui. Dobara try karo."); }
+    else { setMessages(current => current.some(item => item.id === data.id) ? current : [...current, data as Message]); await loadConversations(userId); }
+    setUploadingVoice(false);
+  }
+
+  async function startVoiceRecording() {
+    if (!supabase || !userId || !selectedId || recording || uploadingVoice) return;
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") { setNotice("Is browser mein voice recording supported nahi hai."); return; }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
+      const chosen = candidates.find(type => MediaRecorder.isTypeSupported(type));
+      const recorder = chosen ? new MediaRecorder(stream, { mimeType: chosen }) : new MediaRecorder(stream);
+      audioChunksRef.current = []; recordingStartedRef.current = Date.now();
+      recorder.ondataavailable = event => { if (event.data.size) audioChunksRef.current.push(event.data); };
+      recorder.onstop = () => {
+        if (recordingTimerRef.current) clearTimeout(recordingTimerRef.current);
+        const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        const duration = Date.now() - recordingStartedRef.current;
+        const actualMime = (recorder.mimeType || "audio/webm").split(";")[0];
+        mediaStreamRef.current?.getTracks().forEach(track => track.stop()); mediaStreamRef.current = null; mediaRecorderRef.current = null; setRecording(false);
+        void uploadVoiceNote(blob, actualMime, duration);
+      };
+      mediaRecorderRef.current = recorder; recorder.start(250); setRecording(true); setNotice("");
+      recordingTimerRef.current = setTimeout(() => { if (recorder.state === "recording") recorder.stop(); }, 120000);
+    } catch {
+      mediaStreamRef.current?.getTracks().forEach(track => track.stop()); mediaStreamRef.current = null;
+      setNotice("Microphone permission nahi mili. Browser settings mein microphone allow karo.");
+    }
+  }
+
+  function stopVoiceRecording() {
+    if (recordingTimerRef.current) clearTimeout(recordingTimerRef.current);
+    if (mediaRecorderRef.current?.state === "recording") mediaRecorderRef.current.stop();
+  }
+
   async function sendMessage() {
     const body = draft.trim();
     if (!body || !supabase || !userId || !selectedId) return;
@@ -214,7 +283,7 @@ export default function MessagesPage() {
     setSending(true); setNotice("");
     const { data, error } = await supabase.from("messages")
       .insert({ conversation_id: selectedId, sender_id: userId, body })
-      .select("id,conversation_id,sender_id,body,created_at,edited_at").single();
+      .select("id,conversation_id,sender_id,body,created_at,edited_at,message_type,media_path,media_mime_type,duration_ms").single();
     if (error) setNotice("Message send nahi hua. Connection check karke retry karo.");
     else {
       setDraft("");
@@ -235,13 +304,13 @@ export default function MessagesPage() {
         <div className="messages-sidebar-head"><div><span className="eyebrow">YOUR INBOX</span><h1>Messages</h1></div><span className="messages-count">{conversations.length}</span></div>
         <label className="messages-search"><span>⌕</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Find someone by name or @username" aria-label="Find a person"/></label>
         {results.length > 0 && <div className="message-search-results">{results.map(person => <button key={person.id} onClick={() => void startConversation(person)}><span className="message-avatar" style={person.avatar_url ? { backgroundImage: `url("${person.avatar_url}")` } : undefined}>{person.avatar_url ? null : initials(person.display_name)}</span><span><strong>{person.display_name}</strong><small>@{person.username ?? "member"}</small></span><b>＋</b></button>)}</div>}
-        <div className="conversation-list">{loading ? <p className="messages-muted">Loading inbox…</p> : conversations.length === 0 ? <p className="messages-muted">Abhi koi chat nahi hai. Search karke kisi member ko message bhejo.</p> : conversations.map(item => <button key={item.id} className={selectedId === item.id ? "conversation-item active" : "conversation-item"} onClick={() => setSelectedId(item.id)}><span className="message-avatar" style={item.person.avatar_url ? { backgroundImage: `url("${item.person.avatar_url}")` } : undefined}>{item.person.avatar_url ? null : initials(item.person.display_name)}</span><span className="conversation-copy"><strong>{item.person.display_name}</strong><small>{item.lastMessage?.body ?? "Start your conversation"}</small></span><span className="conversation-time">{item.lastMessage ? time(item.lastMessage.created_at) : ""}</span></button>)}</div>
+        <div className="conversation-list">{loading ? <p className="messages-muted">Loading inbox…</p> : conversations.length === 0 ? <p className="messages-muted">Abhi koi chat nahi hai. Search karke kisi member ko message bhejo.</p> : conversations.map(item => <button key={item.id} className={selectedId === item.id ? "conversation-item active" : "conversation-item"} onClick={() => setSelectedId(item.id)}><span className="message-avatar" style={item.person.avatar_url ? { backgroundImage: `url("${item.person.avatar_url}")` } : undefined}>{item.person.avatar_url ? null : initials(item.person.display_name)}</span><span className="conversation-copy"><strong>{item.person.display_name}</strong><small>{item.lastMessage ? (item.lastMessage.message_type === "voice" ? "🎤 Voice note" : item.lastMessage.body) : "Start your conversation"}</small></span><span className="conversation-time">{item.lastMessage ? time(item.lastMessage.created_at) : ""}</span></button>)}</div>
         <Link className="messages-back-link" href="/">← Back to feed</Link>
       </aside>
       <section className="chat-panel">
         {selected ? <><header className="chat-header"><span className="message-avatar large" style={selected.person.avatar_url ? { backgroundImage: `url("${selected.person.avatar_url}")` } : undefined}>{selected.person.avatar_url ? null : initials(selected.person.display_name)}</span><div><strong>{selected.person.display_name}</strong><small>@{selected.person.username ?? "member"} · <span className={otherOnline ? "chat-presence online" : "chat-presence"}>{otherOnline ? "Active in chat" : "Offline"}</span></small>{otherTyping && <span className="typing-indicator" aria-live="polite">Typing…</span>}</div>{selected.person.username && <Link href={"/u/"+selected.person.username}>View profile ↗</Link>}</header>
-          <div className="chat-history">{messagesLoading ? <p className="messages-muted">Loading messages…</p> : messages.length === 0 ? <div className="chat-start"><span>✦</span><strong>Say hello.</strong><p>Your private conversation starts here.</p></div> : messages.map(message => <div key={message.id} className={message.sender_id === userId ? "message-bubble own" : "message-bubble"}><p>{message.body}</p><time>{time(message.created_at)}{selected.otherReadAt && message.sender_id === userId && new Date(selected.otherReadAt).getTime() >= new Date(message.created_at).getTime() ? " · Seen" : ""}</time></div>)}</div>
-          <form className="message-composer" onSubmit={event => { event.preventDefault(); void sendMessage(); }}><textarea value={draft} onChange={event => handleDraftChange(event.target.value)} onBlur={stopTyping} placeholder="Write a private message…" rows={1} maxLength={4000} aria-label="Write a private message"/><button type="submit" disabled={sending || !draft.trim()}>{sending ? "…" : "Send ↗"}</button></form>
+          <div className="chat-history">{messagesLoading ? <p className="messages-muted">Loading messages…</p> : messages.length === 0 ? <div className="chat-start"><span>✦</span><strong>Say hello.</strong><p>Your private conversation starts here.</p></div> : messages.map(message => <div key={message.id} className={message.sender_id === userId ? "message-bubble own" : "message-bubble"}>{message.message_type === "voice" ? <div className="voice-message"><span>🎤 Voice note</span>{audioUrls[message.id] ? <audio controls preload="none" src={audioUrls[message.id]} /> : <small>Loading secure audio…</small>}<small>{Math.max(1, Math.round((message.duration_ms ?? 0) / 1000))} sec</small></div> : <p>{message.body}</p>}<time>{time(message.created_at)}{selected.otherReadAt && message.sender_id === userId && new Date(selected.otherReadAt).getTime() >= new Date(message.created_at).getTime() ? " · Seen" : ""}</time></div>)}</div>
+          <form className="message-composer" onSubmit={event => { event.preventDefault(); void sendMessage(); }}><textarea value={draft} onChange={event => handleDraftChange(event.target.value)} onBlur={stopTyping} placeholder="Write a private message…" rows={1} maxLength={4000} aria-label="Write a private message"/><button type="button" className={recording ? "voice-record-button recording" : "voice-record-button"} onClick={recording ? stopVoiceRecording : () => void startVoiceRecording()} disabled={sending || uploadingVoice}>{uploadingVoice ? "Uploading…" : recording ? "Stop & send" : "🎙 Voice"}</button><button type="submit" disabled={sending || !draft.trim()}>{sending ? "…" : "Send ↗"}</button></form>
         </> : <div className="chat-empty"><div className="messages-empty-icon">✉</div><h2>Choose a conversation.</h2><p>Search a FutureNet member to start a private chat.</p></div>}
       </section>
     </section>
