@@ -118,8 +118,8 @@ export default function HomePage() {
           <Link className="mini-profile" href="/login" aria-label="Sign in or create your FutureNet account">
             <div className="avatar mint">YO</div>
             <div><strong>Your profile</strong><span>@yourprofile</span></div>
-            <span className="more">···</span>
-          </div>
+            <span className="more">↗</span>
+          </Link>
           <p className="sidebar-foot">A better space to be social.</p>
         </div>
       </aside>
