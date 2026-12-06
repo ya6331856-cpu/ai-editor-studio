@@ -193,3 +193,26 @@ button.profile-edit-button:disabled{opacity:.55;cursor:wait}
 @media(max-width:600px){.public-profile-page{padding:18px 12px 45px}.public-profile-cover{height:112px}.public-profile-main{padding:0 17px 20px}.public-profile-avatar{width:72px;height:72px;border-radius:22px}.public-profile-actions{right:16px;top:10px}.profile-edit-button{padding:9px 11px}.public-profile-main h1{font-size:21px}.public-profile-stats{gap:22px}}
 
 .post-author a{color:inherit;text-decoration:none}.post-author a:hover{color:var(--mint)}
+
+/* Profile photo and connection lists */
+.profile-photo-picker{display:flex;align-items:center;gap:15px;padding:14px;border:1px solid var(--line);border-radius:13px;background:rgba(255,255,255,.02);margin:4px 0 8px}
+.profile-photo-preview{width:68px;height:68px;flex:none;display:grid;place-items:center;border-radius:22px;background:linear-gradient(135deg,#8ce8cb,#9b91ff);background-position:center;background-size:cover;color:#10251f;font:800 22px Manrope}
+.profile-photo-copy{display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.profile-photo-copy strong{font-size:11px;color:var(--text)}
+.profile-photo-copy span,.profile-optional{font-size:9px;color:var(--muted)}
+.profile-photo-button{display:inline-flex;margin-top:4px;padding:7px 10px;border:1px solid rgba(140,232,203,.3);border-radius:8px;color:var(--mint);font-size:9px;font-weight:800;cursor:pointer}
+.avatar,.public-profile-avatar,.connection-avatar{background-position:center;background-size:cover}
+.public-profile-avatar{overflow:hidden}
+.public-profile-stats button{display:grid;gap:4px;padding:0;border:0;background:transparent;text-align:left;color:inherit;cursor:pointer}
+.public-profile-stats button:hover strong{color:var(--mint)}
+.connections-panel{margin-top:14px;padding:18px;border:1px solid var(--line);border-radius:16px;background:#101725}
+.connections-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.connections-heading h2{font:800 14px Manrope;margin:0}
+.connections-heading button{width:30px;height:30px;border:1px solid var(--line);border-radius:9px;background:#172235;color:var(--text);font-size:18px}
+.connections-empty{font-size:11px;color:var(--muted);padding:10px 0}
+.connection-row{display:flex;align-items:center;gap:11px;padding:10px 0;border-top:1px solid var(--line)}
+.connection-avatar{width:38px;height:38px;flex:none;display:grid;place-items:center;border-radius:13px;background:linear-gradient(135deg,#8ce8cb,#9b91ff);color:#10251f;font-size:10px;font-weight:800}
+.connection-row>div:nth-child(2){display:grid;gap:3px;min-width:0}
+.connection-row strong{font-size:11px}
+.connection-row span{font-size:9px;color:var(--muted)}
+.connection-arrow{margin-left:auto}
