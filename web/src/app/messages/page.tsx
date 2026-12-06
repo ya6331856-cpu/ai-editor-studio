@@ -310,6 +310,49 @@ export default function MessagesPage() {
     await loadConversations(userId); setSelectedId(group.id); setSending(false);
   }
 
+
+  // Realtime authorization is cached for an active socket. Re-check group
+  // membership so a removed member's client leaves the private channel promptly.
+  useEffect(() => {
+    if (!supabase || !userId || selected?.kind !== "group" || !selectedId) return;
+    let active = true;
+    let checking = false;
+    let revoked = false;
+
+    async function verifyMembership() {
+      if (!active || checking || revoked || document.visibilityState === "hidden") return;
+      checking = true;
+      const { data, error } = await supabase.from("conversation_participants")
+        .select("user_id").eq("conversation_id", selectedId).eq("user_id", userId).maybeSingle();
+      checking = false;
+      if (!active || error || data) return;
+
+      revoked = true;
+      const channel = realtimeChannelRef.current;
+      realtimeChannelRef.current = null;
+      if (channel) await supabase.removeChannel(channel);
+      setMessages(current => current.filter(message => message.conversation_id !== selectedId));
+      setAudioUrls({});
+      setAttachmentUrls({});
+      setGroupPeople([]);
+      setShowGroupMembers(false);
+      setSelectedId(current => current === selectedId ? "" : current);
+      setNotice("Aapko is group se remove kar diya gaya hai. Ab aap is chat ko access nahi kar sakte.");
+      await loadConversations(userId);
+    }
+
+    void verifyMembership();
+    const interval = window.setInterval(() => { void verifyMembership(); }, 12000);
+    document.addEventListener("visibilitychange", verifyMembership);
+    window.addEventListener("focus", verifyMembership);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", verifyMembership);
+      window.removeEventListener("focus", verifyMembership);
+    };
+  }, [supabase, userId, selectedId, selected?.kind, loadConversations]);
+
   useEffect(() => {
     if (!supabase || !userId || selected?.kind !== "direct" || !selected.person.id) return;
     let active = true;
