@@ -132,7 +132,7 @@ export default function HomePage() {
         {active !== "Home" && (
           <div className="section-notice">
             <span className="notice-icon">✦</span>
-            <div><strong>{active} is part of the foundation.</strong><p>This is an interactive product preview. Account sync and live services will be connected in a later step.</p></div>
+            <div><strong>{active === "Create" ? "Create something worth sharing." : `${active} is part of the foundation.`}</strong><p>{active === "Create" ? "Start with a text post. Photo and video uploads will be connected after secure media storage is ready." : "This is an interactive product preview. Account sync and live services will be connected in a later step."}</p></div>
           </div>
         )}
         <div className="composer card">
@@ -201,7 +201,7 @@ export default function HomePage() {
 
       <button className="floating-ai" aria-label="Open AI assistant" onClick={() => setNotice("AI assistant is planned for a later stage.")}>✦</button>
       <nav className="mobile-nav" aria-label="Mobile navigation">
-        {navigation.filter((item) => ["Home", "Explore", "Messages", "Profile"].includes(item.label)).map((item) => (
+        {navigation.map((item) => (
           <button key={item.label} className={active === item.label ? "mobile-nav-item active" : "mobile-nav-item"} onClick={() => setActive(item.label)}>
             <span>{item.icon}</span><small>{item.label}</small>
           </button>
