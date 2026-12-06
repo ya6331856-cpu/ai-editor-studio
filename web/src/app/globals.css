@@ -404,3 +404,24 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
  .post-action{font-size:10px;gap:5px}
  .floating-ai{bottom:84px}
 }
+
+
+/* Final monochrome polish across auth, profile, messaging and system surfaces */
+body{background:#000!important}
+.auth-glow,.auth-aside::before,.auth-aside::after{background:none!important;filter:grayscale(1)!important;opacity:.12}
+.auth-aside h2,.public-profile-name,.profile-setup-card h1,.messages-title{color:#fff!important}
+.auth-intro,.auth-aside p,.profile-hint,.profile-optional,.profile-counter,.messages-footnote{color:#999!important}
+.auth-form label,.profile-photo-copy strong,.chat-header strong,.messages-sidebar h1{color:#eee!important}
+.auth-form input,.auth-form textarea,.message-search-results input,.message-composer textarea{background:#080808!important;color:#fff!important;border:1px solid #333!important}
+.auth-form input::placeholder,.auth-form textarea::placeholder,.message-composer textarea::placeholder{color:#777!important}
+.auth-message.success,.auth-message.error{background:#111!important;color:#fff!important;border-color:#444!important}
+.profile-photo-button,.profile-edit-button,.auth-secondary{background:#111!important;color:#fff!important;border:1px solid #444!important}
+.connection-avatar,.message-avatar,.public-profile-avatar,.profile-photo-preview{background-color:#191919!important;color:#fff!important}
+.messages-empty p,.messages-sidebar p,.chat-history-empty{color:#999!important}
+.chat-presence.online,.typing-indicator{color:#fff!important}
+.typing-indicator::before{background:#fff!important}
+.voice-record-button{background:#111!important;color:#fff!important;border:1px solid #555!important}
+.voice-record-button.recording{background:#242424!important;color:#fff!important;border-color:#888!important}
+button:disabled{opacity:.48;cursor:not-allowed}
+a,button,input,textarea{-webkit-tap-highlight-color:transparent}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
