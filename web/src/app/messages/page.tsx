@@ -124,17 +124,18 @@ export default function MessagesPage() {
 
   useEffect(() => {
     if (!supabase || !userId || !selectedId) return;
+    const client = supabase;
     let active = true;
     async function loadMessages() {
       setMessagesLoading(true);
-      const { data, error } = await supabase.from("messages")
+      const { data, error } = await client.from("messages")
         .select("id,conversation_id,sender_id,body,created_at,edited_at,message_type,media_path,media_mime_type,duration_ms")
         .eq("conversation_id", selectedId).order("created_at", { ascending: true }).limit(300);
       if (!active) return;
       if (error) setNotice("Messages load nahi ho sake.");
       else setMessages((data ?? []) as Message[]);
       setMessagesLoading(false);
-      await supabase.from("conversation_participants").update({ last_read_at: new Date().toISOString() })
+      await client.from("conversation_participants").update({ last_read_at: new Date().toISOString() })
         .eq("conversation_id", selectedId).eq("user_id", userId);
     }
     void loadMessages();
