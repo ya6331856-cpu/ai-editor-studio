@@ -8,7 +8,7 @@ type Post={id:string;content:string;created_at:string;post_likes:{count:number}[
 const compact=(n:number|string)=>typeof n==="string"?n:n>=1e6?(n/1e6).toFixed(1)+"M":n>=1e3?(n/1e3).toFixed(1)+"K":String(n);
 export default function CreatorStudioPage(){
  const router=useRouter();const [profile,setProfile]=useState<Profile|null>(null);const [posts,setPosts]=useState<Post[]>([]);
- const [stats,setStats]=useState<(number|string)[]>([0,0,0]);const [loading,setLoading]=useState(true);const [notice,setNotice]=useState("");
+ const [stats,setStats]=useState<(number|string)[]>([0,0,0]);const [loading,setLoading]=useState(true);const [notice,setNotice]=useState("");const [postsError,setPostsError]=useState(false);
  useEffect(()=>{let active=true;async function load(){
   if(!isSupabaseConfigured()){setNotice("Account service abhi connected nahi hai.");setLoading(false);return;}
   const db=createClient();const {data:{user}}=await db.auth.getUser();if(!user){router.replace("/login");return;}
@@ -19,7 +19,7 @@ export default function CreatorStudioPage(){
    db.from("follows").select("following_id",{count:"exact",head:true}).eq("follower_id",user.id)
   ]);
   if(!active)return;if(p.error){setNotice("Profile details load nahi ho paaye. Refresh karke dobara try karo.");setLoading(false);return;}if(!p.data){router.replace("/profile/setup");return;}
-  setProfile(p.data as Profile);setPosts((recent.data??[]) as unknown as Post[]);setStats([recent.error?"—":recent.count??0,followers.error?"—":followers.count??0,following.error?"—":following.count??0]);if(recent.error||followers.error||following.error)setNotice("Kuch creator statistics abhi load nahi ho paaye.");setLoading(false);
+  setProfile(p.data as Profile);setPostsError(Boolean(recent.error));setPosts((recent.data??[]) as unknown as Post[]);setStats([recent.error?"—":recent.count??0,followers.error?"—":followers.count??0,following.error?"—":following.count??0]);if(recent.error||followers.error||following.error)setNotice("Kuch creator statistics abhi load nahi ho paaye.");setLoading(false);
  }void load();return()=>{active=false};},[router]);
  if(loading)return <main className="creator-studio-page"><p className="creator-studio-loading">Preparing your studio…</p></main>;
  return <main className="creator-studio-page">
@@ -31,7 +31,7 @@ export default function CreatorStudioPage(){
   {profile&&<>
   <section className="creator-studio-metrics"><article><span>Published posts</span><strong>{compact(stats[0])}</strong><small>All time</small></article><article><span>Followers</span><strong>{compact(stats[1])}</strong><small>Current audience</small></article><article><span>Following</span><strong>{compact(stats[2])}</strong><small>People you follow</small></article></section>
   <section className="creator-studio-section"><div className="creator-studio-section-head"><div><span>YOUR CONTENT</span><h2>Recent posts</h2></div><Link href="/create">Create a post ↗</Link></div>
-   {posts.length===0?<div className="creator-studio-empty"><strong>Your creator journey starts here.</strong><p>Share your first text post and it will appear here.</p><Link href="/create">Create a post ↗</Link></div>:<div className="creator-studio-posts">{posts.map(post=><article key={post.id}><div><span>{new Date(post.created_at).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}</span><p>{post.content}</p></div><div className="creator-studio-post-stats"><span>{post.post_likes?.[0]?.count??0} appreciations</span><span>{post.post_comments?.[0]?.count??0} comments</span></div></article>)}</div>}
+   {postsError?<div className="creator-studio-empty" role="alert"><strong>Posts could not be loaded.</strong><p>Please refresh the page and try again. Your posts have not been deleted.</p></div>:posts.length===0?<div className="creator-studio-empty"><strong>Your creator journey starts here.</strong><p>Share your first text post and it will appear here.</p><Link href="/create">Create a post ↗</Link></div>:<div className="creator-studio-posts">{posts.map(post=><article key={post.id}><div><span>{new Date(post.created_at).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}</span><p>{post.content}</p></div><div className="creator-studio-post-stats"><span>{post.post_likes?.[0]?.count??0} appreciations</span><span>{post.post_comments?.[0]?.count??0} comments</span></div></article>)}</div>}
   </section>
   <section className="creator-studio-tools"><div><span>NEXT ON FUTURENET</span><h2>More tools are on the way.</h2><p>Media publishing, audience insights, content planning and monetization will arrive after their secure workflows are ready.</p></div><b>IN DEVELOPMENT</b></section>
   <p className="creator-studio-footer">Only live database numbers are shown. Views, reach and earnings are not displayed until those systems exist.</p>
