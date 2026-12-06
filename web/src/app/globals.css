@@ -661,3 +661,16 @@ a,button,input,textarea{-webkit-tap-highlight-color:transparent}
 
 .notifications-heading-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}.notifications-heading-actions .notifications-refresh{margin-top:0}
 @media(max-width:600px){.notifications-heading-actions{align-items:flex-end;flex-direction:column;gap:7px}.notifications-heading-actions .notifications-refresh{margin-top:0}}
+
+
+/* Group member management */
+.group-members-panel{padding:14px 16px;border-bottom:1px solid #292929;background:#080808;max-height:260px;overflow:auto}
+.group-members-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.group-members-title strong{font-size:12px}.group-members-title span{color:#888;font-size:10px}
+.group-member-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #202020}
+.group-member-avatar{width:30px;height:30px;flex:none;border-radius:50%;display:grid;place-items:center;background:#1b1b1b;color:#fff;font-size:10px;font-weight:800}
+.group-member-copy{display:grid;gap:3px;min-width:0;flex:1}
+.group-member-copy strong{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.group-member-copy small{font-size:9px;color:#888}
+.group-member-row button{border:1px solid #444;background:#111;color:#fff;border-radius:8px;padding:7px 10px;font-size:10px}
+.group-member-row button:hover{background:#222;border-color:#888}
