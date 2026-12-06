@@ -23,6 +23,8 @@ export default function PublicProfilePage(){
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const configured=isSupabaseConfigured(),supabase=useMemo(()=>configured?createClient():null,[configured]);
 
+ useEffect(()=>{if(!supabase||!profile||!viewerId||viewerId===profile.id)return;let active=true;const refresh=async()=>{const {data,error}=await supabase.from("follows").select("follower_id").eq("follower_id",viewerId).eq("following_id",profile.id).maybeSingle();if(active&&!error)setIsFollowing(Boolean(data));};const onFocus=()=>void refresh();window.addEventListener("focus",onFocus);document.addEventListener("visibilitychange",onFocus);return()=>{active=false;window.removeEventListener("focus",onFocus);document.removeEventListener("visibilitychange",onFocus);};},[supabase,profile?.id,viewerId]);
+
  useEffect(()=>{let active=true;async function load(){
   if(!supabase){setLoading(false);setNotice("Profile service abhi connected nahi hai.");return;}
   const [{data:auth},{data:found,error}]=await Promise.all([
@@ -67,12 +69,14 @@ export default function PublicProfilePage(){
   if(!viewerId){setNotice("Follow karne ke liye pehle sign in karo.");return;}
   if(viewerId===profile.id)return;
   setBusy(true);setNotice("");
-  const result=isFollowing
-   ?await supabase.from("follows").delete().eq("follower_id",viewerId).eq("following_id",profile.id)
-   :await supabase.from("follows").insert({follower_id:viewerId,following_id:profile.id});
-  if(result.error)setNotice("Follow status update nahi hua. Dobara try karo.");
-  else{setIsFollowing(!isFollowing);setFollowers(value=>typeof value==="number"?Math.max(0,value+(isFollowing?-1:1)):value);}
-  setBusy(false);
+  try{
+   const result=isFollowing
+    ?await supabase.from("follows").delete().eq("follower_id",viewerId).eq("following_id",profile.id)
+    :await supabase.from("follows").insert({follower_id:viewerId,following_id:profile.id});
+   if(result.error)setNotice("Follow status update nahi hua. Dobara try karo.");
+   else{setIsFollowing(!isFollowing);setFollowers(value=>typeof value==="number"?Math.max(0,value+(isFollowing?-1:1)):value);}
+  }catch{setNotice("Network issue ki wajah se status update nahi hua. Dobara try karo.");}
+  finally{setBusy(false);}
  }
 
  if(loading)return <main className="public-profile-page"><div className="public-profile-card"><p>Profile load ho rahi hai…</p></div></main>;
