@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
 export default function ResetPasswordPage() {
@@ -13,7 +13,7 @@ export default function ResetPasswordPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function requestReset(event: FormEvent<HTMLFormElement>) {
+  useEffect(() => {\n    if (!isSupabaseConfigured()) return;\n    const supabase = createClient();\n    const { data } = supabase.auth.onAuthStateChange((event) => {\n      if (event === "PASSWORD_RECOVERY") setRecovery(true);\n    });\n    return () => data.subscription.unsubscribe();\n  }, []);\n\n  async function requestReset(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setError(""); setMessage("");
     try {
