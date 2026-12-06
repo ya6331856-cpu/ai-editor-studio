@@ -1,8 +1,10 @@
 # FutureNet Social — Web foundation
 
-This folder contains the first web-first FutureNet Social interface. The existing Flutter AI Editor Studio remains untouched at the repository root.
+This folder contains the first web-first FutureNet Social application.
 
 ## Run locally
+
+Requires Node.js 22 or later.
 
 ```bash
 cd web
@@ -14,6 +16,8 @@ Open http://localhost:3000.
 
 ## Verification
 
+Run these checks from this folder:
+
 ```bash
 npm run lint
 npm run typecheck
@@ -21,11 +25,22 @@ npm test
 npm run build
 ```
 
-## Current scope
+## Current stage: interactive UI preview
 
-- Responsive social feed shell and mobile navigation
-- Local-only post composer and appreciation toggle
-- Preview discovery topics and creator/AI entry points
-- No real authentication, database, media upload, messaging, AI execution, or payments yet
+- Responsive desktop sidebar and mobile bottom navigation
+- Five primary destinations: Home, Explore, Create, Messages, Profile
+- Demo feed, local-only text composer, and appreciation toggle
+- Preview search for sample discovery topics
+- Entry points for the planned AI assistant and Creator Studio
 
-All visible sample posts are demo data. Do not treat local preview interactions as persisted or published content.
+## Not connected yet
+
+Real user accounts, database persistence, photo/video uploads, private messaging, notifications, AI execution, creator earnings, and payments are not implemented yet. Sample content and interactions stay in the browser preview and do not publish to a real social network.
+
+## Product and safety principles
+
+- Keep the experience mobile-first and data-efficient.
+- AI suggestions must be reviewable; public actions require user authorization.
+- Never ask users to share passwords, OTPs, UPI PINs, or banking credentials with the assistant.
+- Do not promise creator earnings.
+- Do not add paid services without explicit approval.
