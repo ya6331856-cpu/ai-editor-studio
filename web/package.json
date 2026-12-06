@@ -13,7 +13,9 @@
   "dependencies": {
     "next": "16.5.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.119.2"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.1",
@@ -25,4 +27,4 @@
     "typescript": "^5.8.3",
     "vitest": "^3.2.4"
   }
-}
+}\n
