@@ -154,7 +154,7 @@ export default function LoginPage() {
         {error && <p className="auth-message error" role="alert">{error}</p>}
 
         <p className="auth-legal">
-          Account creation is temporarily paused until the Terms and Privacy Policy are published. Existing members can still sign in.
+          Read our <Link href="/terms">Terms of Service</Link> and <Link href="/privacy">Privacy Notice</Link>. These are pre-launch drafts; registration stays paused while launch details are reviewed. Existing members can still sign in.
         </p>
         <p className="auth-back"><Link href="/">← Back to preview</Link></p>
       </section>
