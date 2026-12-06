@@ -1,6 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap');
 
-:root{--bg:#090d18;--panel:#101725;--panel-2:#131d2d;--line:rgba(176,195,224,.12);--text:#f1f5fc;--muted:#8e9bb1;--mint:#8ce8cb;--violet:#9b91ff;--font:'DM Sans',sans-serif}
+:root{color-scheme:dark;--bg:#000000;--panel:#0b0b0b;--panel-2:#111111;--line:rgba(255,255,255,.14);--text:#ffffff;--muted:#a6a6a6;--mint:#ffffff;--violet:#ffffff;--font:'DM Sans',sans-serif}
 *{box-sizing:border-box}
 html{min-height:100%;background:var(--bg)}
 body{margin:0;background:radial-gradient(ellipse at 52% -20%,rgba(70,99,150,.18),transparent 42%),var(--bg);color:var(--text);font-family:var(--font);font-size:14px}
@@ -276,3 +276,46 @@ button.profile-edit-button:disabled{opacity:.55;cursor:wait}
 .voice-record-button.recording{background:rgba(255,100,100,.14);border-color:rgba(255,100,100,.45);color:#ff9a9a}
 .voice-record-button:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:760px){.voice-record-button{padding:0 8px;font-size:9px}.voice-message{min-width:min(190px,58vw)}}
+
+
+/* FutureNet monochrome identity: pure black and white */
+html,body{background:#000!important;color:#fff!important}
+body{background:#000!important}
+.brand b,.nav-item:hover,.nav-item.active,.text-button,.show-more,.trend-row .trend-number,
+.creator-card button,.notice-icon,.auth-kicker,.auth-forgot a,.auth-back a,.username-input-wrap,
+.public-profile-website,.public-profile-stats button:hover strong,.post-author a:hover,
+.messages-back-link,.chat-header>a,.chat-presence.online,.typing-indicator,.voice-message>span{color:#fff!important}
+.brand-mark,.avatar,.avatar.violet,.avatar.coral,.avatar.mint,.connection-avatar,.message-avatar,
+.public-profile-avatar,.profile-photo-preview{background:#181818!important;color:#fff!important;box-shadow:none!important}
+.card,.side-card,.public-profile-card,.profile-setup-card,.connections-panel,.messages-empty,
+.messages-layout,.messages-sidebar,.chat-panel,.message-search-results,.auth-aside{
+ background:#0a0a0a!important;background-image:none!important
+}
+.right-column,.sidebar,.messages-sidebar,.chat-panel{border-color:#262626!important}
+.nav-item:hover,.nav-item.active,.section-notice,.ai-card,.ai-orb,.creator-icon,
+.empty-feed-icon,.auth-tabs button.active,.auth-aside-note>span,.messages-count,
+.chat-start>span,.messages-empty-icon,.typing-indicator::before{
+ background:#171717!important;color:#fff!important;box-shadow:none!important
+}
+.primary-button,.ai-button,.auth-submit,.comment-compose button,.message-composer button{
+ background:#fff!important;color:#000!important;border:1px solid #fff!important
+}
+.auth-secondary,.profile-edit-button,.profile-photo-button,.header-auth-link{
+ background:#080808!important;color:#fff!important;border-color:#555!important
+}
+.auth-tabs,.auth-form input,.username-input-wrap,.profile-setup-card .auth-form textarea,
+.comment-compose input,.search-box,.messages-search,.message-composer textarea{
+ background:#080808!important;color:#fff!important;border-color:#333!important
+}
+.auth-page,.profile-setup-page,.public-profile-page,.messages-page{
+ background:#000!important
+}
+.auth-aside{border-color:#333!important}
+.post-action.selected{color:#fff!important}
+.message-bubble,.message-bubble.own{background:#171717!important;border-color:#333!important}
+.mobile-nav{background:rgba(0,0,0,.97)!important;border-color:#292929!important}
+.preview-pill,.post-tag,.trend-row{background:#101010!important;color:#fff!important;border-color:#333!important}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
+ outline:2px solid #fff!important;outline-offset:3px
+}
+::selection{background:#fff;color:#000}
