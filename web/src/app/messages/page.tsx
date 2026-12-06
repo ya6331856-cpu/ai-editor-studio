@@ -41,6 +41,15 @@ export default function MessagesPage() {
   const supabase = useMemo(() => configured ? createClient() : null, [configured]);
   const selected = conversations.find(item => item.id === selectedId) ?? null;
 
+  useEffect(() => () => {
+    if (recordingTimerRef.current) clearTimeout(recordingTimerRef.current);
+    if (mediaRecorderRef.current) {
+      mediaRecorderRef.current.onstop = null;
+      if (mediaRecorderRef.current.state === "recording") mediaRecorderRef.current.stop();
+    }
+    mediaStreamRef.current?.getTracks().forEach(track => track.stop());
+  }, []);
+
   const sendTyping = useCallback((isTyping: boolean) => {
     if (!realtimeChannelRef.current || typingActiveRef.current === isTyping) return;
     typingActiveRef.current = isTyping;
@@ -303,8 +312,8 @@ export default function MessagesPage() {
       <aside className="messages-sidebar">
         <div className="messages-sidebar-head"><div><span className="eyebrow">YOUR INBOX</span><h1>Messages</h1></div><span className="messages-count">{conversations.length}</span></div>
         <label className="messages-search"><span>⌕</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Find someone by name or @username" aria-label="Find a person"/></label>
-        {results.length > 0 && <div className="message-search-results">{results.map(person => <button key={person.id} onClick={() => void startConversation(person)}><span className="message-avatar" style={person.avatar_url ? { backgroundImage: `url("${person.avatar_url}")` } : undefined}>{person.avatar_url ? null : initials(person.display_name)}</span><span><strong>{person.display_name}</strong><small>@{person.username ?? "member"}</small></span><b>＋</b></button>)}</div>}
-        <div className="conversation-list">{loading ? <p className="messages-muted">Loading inbox…</p> : conversations.length === 0 ? <p className="messages-muted">Abhi koi chat nahi hai. Search karke kisi member ko message bhejo.</p> : conversations.map(item => <button key={item.id} className={selectedId === item.id ? "conversation-item active" : "conversation-item"} onClick={() => setSelectedId(item.id)}><span className="message-avatar" style={item.person.avatar_url ? { backgroundImage: `url("${item.person.avatar_url}")` } : undefined}>{item.person.avatar_url ? null : initials(item.person.display_name)}</span><span className="conversation-copy"><strong>{item.person.display_name}</strong><small>{item.lastMessage ? (item.lastMessage.message_type === "voice" ? "🎤 Voice note" : item.lastMessage.body) : "Start your conversation"}</small></span><span className="conversation-time">{item.lastMessage ? time(item.lastMessage.created_at) : ""}</span></button>)}</div>
+        {results.length > 0 && <div className="message-search-results">{results.map(person => <button key={person.id} disabled={recording || uploadingVoice} onClick={() => void startConversation(person)}><span className="message-avatar" style={person.avatar_url ? { backgroundImage: `url("${person.avatar_url}")` } : undefined}>{person.avatar_url ? null : initials(person.display_name)}</span><span><strong>{person.display_name}</strong><small>@{person.username ?? "member"}</small></span><b>＋</b></button>)}</div>}
+        <div className="conversation-list">{loading ? <p className="messages-muted">Loading inbox…</p> : conversations.length === 0 ? <p className="messages-muted">Abhi koi chat nahi hai. Search karke kisi member ko message bhejo.</p> : conversations.map(item => <button key={item.id} disabled={recording || uploadingVoice} className={selectedId === item.id ? "conversation-item active" : "conversation-item"} onClick={() => setSelectedId(item.id)}><span className="message-avatar" style={item.person.avatar_url ? { backgroundImage: `url("${item.person.avatar_url}")` } : undefined}>{item.person.avatar_url ? null : initials(item.person.display_name)}</span><span className="conversation-copy"><strong>{item.person.display_name}</strong><small>{item.lastMessage ? (item.lastMessage.message_type === "voice" ? "🎤 Voice note" : item.lastMessage.body) : "Start your conversation"}</small></span><span className="conversation-time">{item.lastMessage ? time(item.lastMessage.created_at) : ""}</span></button>)}</div>
         <Link className="messages-back-link" href="/">← Back to feed</Link>
       </aside>
       <section className="chat-panel">
