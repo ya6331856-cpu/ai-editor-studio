@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
 export default function ResetPasswordPage() {
@@ -13,9 +14,20 @@ export default function ResetPasswordPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {\n    if (!isSupabaseConfigured()) return;\n    const supabase = createClient();\n    const { data } = supabase.auth.onAuthStateChange((event) => {\n      if (event === "PASSWORD_RECOVERY") setRecovery(true);\n    });\n    return () => data.subscription.unsubscribe();\n  }, []);\n\n  async function requestReset(event: FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    if (!isSupabaseConfigured()) return;
+    const supabase = createClient();
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") setRecovery(true);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  async function requestReset(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setBusy(true); setError(""); setMessage("");
+    setBusy(true);
+    setError("");
+    setMessage("");
     try {
       if (!isSupabaseConfigured()) throw new Error("Account service abhi connect nahi hai.");
       const supabase = createClient();
@@ -27,31 +39,44 @@ export default function ResetPasswordPage() {
       setMessage("Password reset link email par bhej diya gaya hai.");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Request complete nahi hui.");
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function updatePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setBusy(true); setError(""); setMessage("");
+    setBusy(true);
+    setError("");
+    setMessage("");
     try {
       if (!isSupabaseConfigured()) throw new Error("Account service abhi connect nahi hai.");
       const supabase = createClient();
       const { error: authError } = await supabase.auth.updateUser({ password });
       if (authError) throw authError;
       setRecovery(false);
+      setPassword("");
       setMessage("Password update ho gaya. Ab sign in kar sakte ho.");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Password update nahi ho saka.");
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
     <main className="auth-page auth-message-page">
       <section className="auth-panel">
-        <Link className="brand auth-brand" href="/"><span className="brand-mark">F</span><span>FutureNet <b>Social</b></span></Link>
+        <Link className="brand auth-brand" href="/">
+          <span className="brand-mark">F</span><span>FutureNet <b>Social</b></span>
+        </Link>
         <div className="auth-kicker">ACCOUNT RECOVERY</div>
         <h1>{recovery ? "Choose a new password." : "Reset your password."}</h1>
-        <p className="auth-intro">{recovery ? "Use a strong password you do not use on other sites." : "We will send a secure reset link to your email address."}</p>
+        <p className="auth-intro">
+          {recovery
+            ? "Use a strong password you do not use on other sites."
+            : "We will send a secure reset link to your email address."}
+        </p>
         <form className="auth-form" onSubmit={recovery ? updatePassword : requestReset}>
           {recovery ? (
             <>
@@ -64,7 +89,9 @@ export default function ResetPasswordPage() {
               <input id="reset-email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" />
             </>
           )}
-          <button className="auth-submit" disabled={busy || sent}>{busy ? "Please wait…" : recovery ? "Update password" : "Send reset link"} <span>↗</span></button>
+          <button className="auth-submit" disabled={busy || sent}>
+            {busy ? "Please wait…" : recovery ? "Update password" : "Send reset link"} <span>↗</span>
+          </button>
         </form>
         {message && <p className="auth-message success" role="status">{message}</p>}
         {error && <p className="auth-message error" role="alert">{error}</p>}
