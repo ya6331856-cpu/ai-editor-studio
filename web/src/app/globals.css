@@ -583,3 +583,9 @@ a,button,input,textarea{-webkit-tap-highlight-color:transparent}
  .create-composer{padding:15px}
  .create-composer textarea{min-height:190px;font-size:13px}
 }
+
+.route-nav{display:flex;align-items:center;gap:clamp(10px,2vw,24px)}
+.route-nav a{color:#888;font-size:10px;font-weight:700;transition:color .18s}
+.route-nav a:hover,.route-nav a:focus-visible{color:#fff}
+.route-nav a:focus-visible{outline:2px solid #fff;outline-offset:5px;border-radius:3px}
+@media(max-width:560px){.route-nav{gap:10px}.route-nav a{font-size:9px}.discovery-top,.create-top{align-items:flex-start;gap:13px;flex-direction:column}.discovery-top .brand,.create-top .brand{align-self:flex-start}}
