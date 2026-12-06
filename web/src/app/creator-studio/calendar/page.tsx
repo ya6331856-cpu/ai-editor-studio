@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import {FormEvent,useCallback,useEffect,useMemo,useRef,useState} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState} from "react";
+import type {FormEvent} from "react";
 import {useRouter} from "next/navigation";
 import {createClient,isSupabaseConfigured} from "@/lib/supabase/client";
 
