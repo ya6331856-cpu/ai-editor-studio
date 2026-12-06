@@ -113,7 +113,8 @@ export default function MessagesPage() {
     }
     built.sort((a, b) => new Date(b.lastMessage?.created_at ?? b.updated_at).getTime() - new Date(a.lastMessage?.created_at ?? a.updated_at).getTime());
     setConversations(built);
-    setSelectedId(current => current || built[0]?.id || "");
+    const requestedConversation = new URLSearchParams(window.location.search).get("conversation");
+    setSelectedId(current => current || (requestedConversation && built.some(item => item.id === requestedConversation) ? requestedConversation : built[0]?.id || ""));
     setLoading(false);
   }, [supabase]);
 
