@@ -689,3 +689,11 @@ a,button,input,textarea{-webkit-tap-highlight-color:transparent}
 .discovery-creator-card>b{margin-top:auto;color:#fff;font-size:9px}
 .discovery-creators-empty{padding:18px;border:1px solid #292929;border-radius:13px;color:#999;background:#080808;font-size:11px}
 @media(max-width:700px){.discovery-creator-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.discovery-creator-card{padding:12px}.discovery-creators{margin-bottom:34px}}
+
+/* Explore creator search and follow actions */
+.discovery-creator-search{display:block;width:100%;max-width:420px;margin:0 0 14px;padding:11px 13px;border:1px solid #303030;border-radius:10px;background:#0a0a0a;color:#fff;font:inherit;font-size:11px;outline:none}
+.discovery-creator-search:focus{border-color:#777}
+.discovery-creator-profile{display:flex;min-width:0;width:100%;flex-direction:column;align-items:flex-start}
+.discovery-follow-button{width:100%;margin-top:10px;padding:8px 10px;border:1px solid #444;border-radius:9px;background:#161616;color:#fff;font:inherit;font-size:10px;cursor:pointer}
+.discovery-follow-button:hover:not(:disabled){background:#252525;border-color:#777}
+.discovery-follow-button:disabled{opacity:.65;cursor:default}
