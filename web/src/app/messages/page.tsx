@@ -124,6 +124,8 @@ export default function MessagesPage() {
   useEffect(() => {
     if (!supabase || !userId || !selectedId) { setMessages([]); return; }
     let active = true;
+    setMessages([]);
+    setAudioUrls({});
     async function loadMessages() {
       setMessagesLoading(true);
       const { data, error } = await supabase.from("messages")
