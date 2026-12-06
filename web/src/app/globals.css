@@ -128,3 +128,18 @@ a{color:inherit;text-decoration:none}
 
 .auth-secondary{border:1px solid rgba(176,195,224,.18);border-radius:9px;background:transparent;color:#aebbd0;padding:11px;font-size:11px;font-weight:700;margin-top:3px}
 .auth-secondary:disabled{opacity:.55;cursor:wait}
+
+/* FutureNet profile onboarding */
+.profile-setup-page{min-height:100vh;display:grid;place-items:center;padding:28px 18px;background:radial-gradient(circle at 50% 0%,rgba(140,232,203,.07),transparent 38%),#090d18}
+.profile-setup-card{width:100%;max-width:470px;padding:clamp(22px,5vw,42px);border:1px solid var(--line);border-radius:20px;background:linear-gradient(145deg,#121d2c,#0d1522);box-shadow:0 24px 70px rgba(0,0,0,.22)}
+.profile-setup-card .auth-brand{margin-bottom:38px}
+.profile-setup-card h1{font:800 clamp(28px,5vw,38px)/1.12 Manrope,sans-serif;letter-spacing:-1.3px;margin:0 0 10px}
+.profile-loading{font-size:12px;color:#9ba9bd;padding:16px 0}
+.username-input-wrap{display:flex;align-items:center;height:46px;border:1px solid rgba(176,195,224,.18);border-radius:10px;background:#101a29;padding-left:13px;color:var(--mint);font-size:13px;font-weight:800}
+.username-input-wrap:focus-within{border-color:var(--mint);box-shadow:0 0 0 3px rgba(140,232,203,.1)}
+.username-input-wrap input{height:42px;border:0;background:transparent;box-shadow:none!important}
+.profile-setup-card .auth-form textarea{width:100%;resize:vertical;min-height:86px;border:1px solid rgba(176,195,224,.18);border-radius:10px;background:#101a29;color:var(--text);padding:12px 13px;outline:none;font:12px/1.6 inherit}
+.profile-setup-card .auth-form textarea:focus{border-color:var(--mint);box-shadow:0 0 0 3px rgba(140,232,203,.1)}
+.profile-setup-card .auth-form textarea::placeholder{color:#718098}
+.profile-hint{font-size:9px;color:#718098;margin:-4px 0 4px}
+.profile-counter{float:right;color:#718098;font-weight:500}
