@@ -33,7 +33,7 @@ export default function LoginPage() {
     setError("");
 
     if (mode === "signup") {
-      setError("New account registration is temporarily paused until the Terms and Privacy Policy are published.");
+      setError("New account registration is paused while the Terms of Service, Privacy Notice, and launch requirements are reviewed.");
       return;
     }
 
@@ -121,7 +121,7 @@ export default function LoginPage() {
 
         {!otpStep && (
           <div className="auth-tabs" role="tablist" aria-label="Account action">
-            <button type="button" role="tab" aria-selected={false} disabled title="Sign-up will open after the Terms and Privacy Policy are published.">Sign-up paused</button>
+            <button type="button" role="tab" aria-selected={false} disabled title="Sign-up will open after the policies and launch requirements are finalized.">Sign-up paused</button>
             <button type="button" role="tab" aria-selected={mode === "signin"} className={mode === "signin" ? "active" : ""} onClick={() => changeMode("signin")}>Sign in</button>
           </div>
         )}
@@ -154,7 +154,7 @@ export default function LoginPage() {
         {error && <p className="auth-message error" role="alert">{error}</p>}
 
         <p className="auth-legal">
-          Read our <Link href="/terms">Terms of Service</Link> and <Link href="/privacy">Privacy Notice</Link>. These are pre-launch drafts; registration stays paused while launch details are reviewed. Existing members can still sign in.
+          Read our <Link href="/terms">Terms of Service</Link> and <Link href="/privacy">Privacy Notice</Link>. These are pre-launch drafts; registration stays paused while the policies and launch details are reviewed. Existing members can still sign in.
         </p>
         <p className="auth-back"><Link href="/">← Back to preview</Link></p>
       </section>
