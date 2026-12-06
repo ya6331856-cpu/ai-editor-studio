@@ -82,7 +82,7 @@ export default function LoginPage() {
         type: "signup",
       });
       if (authError) throw authError;
-      router.replace("/");
+      router.replace("/profile/setup");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Code verify nahi ho saka. Dobara try karo.");
     } finally {
@@ -160,7 +160,7 @@ export default function LoginPage() {
         {error && <p className="auth-message error" role="alert">{error}</p>}
 
         <p className="auth-legal">
-          Account registration will open after FutureNet publishes its Terms and Privacy Policy.
+          This is an early-access preview. Terms and Privacy Policy will be published before the public launch.
         </p>
         <p className="auth-back"><Link href="/">← Back to preview</Link></p>
       </section>
