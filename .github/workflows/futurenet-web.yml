@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - main
       - futurenet/stage-1-web-foundation
     paths:
       - "web/**"
