@@ -40,6 +40,7 @@ export default function MessagesPage() {
   const configured = isSupabaseConfigured();
   const supabase = useMemo(() => configured ? createClient() : null, [configured]);
   const selected = conversations.find(item => item.id === selectedId) ?? null;
+  const visibleMessages = messages.filter(message => message.conversation_id === selectedId);
 
   useEffect(() => () => {
     if (recordingTimerRef.current) clearTimeout(recordingTimerRef.current);
@@ -122,10 +123,8 @@ export default function MessagesPage() {
   }, [supabase, loadConversations]);
 
   useEffect(() => {
-    if (!supabase || !userId || !selectedId) { setMessages([]); return; }
+    if (!supabase || !userId || !selectedId) return;
     let active = true;
-    setMessages([]);
-    setAudioUrls({});
     async function loadMessages() {
       setMessagesLoading(true);
       const { data, error } = await supabase.from("messages")
@@ -185,8 +184,8 @@ export default function MessagesPage() {
   useEffect(() => {
     if (!supabase) return;
     let active = true;
-    const voiceMessages = messages.filter(message => message.message_type === "voice" && message.media_path);
-    if (!voiceMessages.length) { setAudioUrls({}); return; }
+    const voiceMessages = messages.filter(message => message.conversation_id === selectedId && message.message_type === "voice" && message.media_path);
+    if (!voiceMessages.length) return;
     void Promise.all(voiceMessages.map(async message => {
       const { data } = await supabase.storage.from("voice-notes").createSignedUrl(message.media_path!, 3600);
       return data?.signedUrl ? [message.id, data.signedUrl] as const : null;
@@ -194,13 +193,13 @@ export default function MessagesPage() {
       if (active) setAudioUrls(Object.fromEntries(items.filter((item): item is readonly [string, string] => item !== null)));
     });
     return () => { active = false; };
-  }, [supabase, messages]);
+  }, [supabase, messages, selectedId]);
 
   useEffect(() => {
-    if (!supabase || !userId || search.trim().length < 2) { setResults([]); return; }
+    if (!supabase || !userId) return;
     let active = true;
     const safe = search.trim().replace(/[^a-zA-Z0-9_ .-]/g, "").slice(0, 40);
-    if (safe.length < 2) { setResults([]); return; }
+    if (safe.length < 2) return;
     void supabase.from("profiles").select("id,username,display_name,avatar_url")
       .neq("id", userId).or("username.ilike.%"+safe+"%,display_name.ilike.%"+safe+"%").limit(8)
       .then(({ data, error }) => { if (active) setResults(error ? [] : (data ?? []) as Person[]); });
@@ -313,14 +312,14 @@ export default function MessagesPage() {
     <section className="messages-layout">
       <aside className="messages-sidebar">
         <div className="messages-sidebar-head"><div><span className="eyebrow">YOUR INBOX</span><h1>Messages</h1></div><span className="messages-count">{conversations.length}</span></div>
-        <label className="messages-search"><span>⌕</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Find someone by name or @username" aria-label="Find a person"/></label>
+        <label className="messages-search"><span>⌕</span><input value={search} onChange={event => { setResults([]); setSearch(event.target.value); }} placeholder="Find someone by name or @username" aria-label="Find a person"/></label>
         {results.length > 0 && <div className="message-search-results">{results.map(person => <button key={person.id} disabled={recording || uploadingVoice} onClick={() => void startConversation(person)}><span className="message-avatar" style={person.avatar_url ? { backgroundImage: `url("${person.avatar_url}")` } : undefined}>{person.avatar_url ? null : initials(person.display_name)}</span><span><strong>{person.display_name}</strong><small>@{person.username ?? "member"}</small></span><b>＋</b></button>)}</div>}
         <div className="conversation-list">{loading ? <p className="messages-muted">Loading inbox…</p> : conversations.length === 0 ? <p className="messages-muted">Abhi koi chat nahi hai. Search karke kisi member ko message bhejo.</p> : conversations.map(item => <button key={item.id} disabled={recording || uploadingVoice} className={selectedId === item.id ? "conversation-item active" : "conversation-item"} onClick={() => setSelectedId(item.id)}><span className="message-avatar" style={item.person.avatar_url ? { backgroundImage: `url("${item.person.avatar_url}")` } : undefined}>{item.person.avatar_url ? null : initials(item.person.display_name)}</span><span className="conversation-copy"><strong>{item.person.display_name}</strong><small>{item.lastMessage ? (item.lastMessage.message_type === "voice" ? "🎤 Voice note" : item.lastMessage.body) : "Start your conversation"}</small></span><span className="conversation-time">{item.lastMessage ? time(item.lastMessage.created_at) : ""}</span></button>)}</div>
         <Link className="messages-back-link" href="/">← Back to feed</Link>
       </aside>
       <section className="chat-panel">
         {selected ? <><header className="chat-header"><span className="message-avatar large" style={selected.person.avatar_url ? { backgroundImage: `url("${selected.person.avatar_url}")` } : undefined}>{selected.person.avatar_url ? null : initials(selected.person.display_name)}</span><div><strong>{selected.person.display_name}</strong><small>@{selected.person.username ?? "member"} · <span className={otherOnline ? "chat-presence online" : "chat-presence"}>{otherOnline ? "Active in chat" : "Offline"}</span></small>{otherTyping && <span className="typing-indicator" aria-live="polite">Typing…</span>}</div>{selected.person.username && <Link href={"/u/"+selected.person.username}>View profile ↗</Link>}</header>
-          <div className="chat-history">{messagesLoading ? <p className="messages-muted">Loading messages…</p> : messages.length === 0 ? <div className="chat-start"><span>✦</span><strong>Say hello.</strong><p>Your private conversation starts here.</p></div> : messages.map(message => <div key={message.id} className={message.sender_id === userId ? "message-bubble own" : "message-bubble"}>{message.message_type === "voice" ? <div className="voice-message"><span>🎤 Voice note</span>{audioUrls[message.id] ? <audio controls preload="none" src={audioUrls[message.id]} /> : <small>Loading secure audio…</small>}<small>{Math.max(1, Math.round((message.duration_ms ?? 0) / 1000))} sec</small></div> : <p>{message.body}</p>}<time>{time(message.created_at)}{selected.otherReadAt && message.sender_id === userId && new Date(selected.otherReadAt).getTime() >= new Date(message.created_at).getTime() ? " · Seen" : ""}</time></div>)}</div>
+          <div className="chat-history">{messagesLoading ? <p className="messages-muted">Loading messages…</p> : visibleMessages.length === 0 ? <div className="chat-start"><span>✦</span><strong>Say hello.</strong><p>Your private conversation starts here.</p></div> : visibleMessages.map(message => <div key={message.id} className={message.sender_id === userId ? "message-bubble own" : "message-bubble"}>{message.message_type === "voice" ? <div className="voice-message"><span>🎤 Voice note</span>{audioUrls[message.id] ? <audio controls preload="none" src={audioUrls[message.id]} /> : <small>Loading secure audio…</small>}<small>{Math.max(1, Math.round((message.duration_ms ?? 0) / 1000))} sec</small></div> : <p>{message.body}</p>}<time>{time(message.created_at)}{selected.otherReadAt && message.sender_id === userId && new Date(selected.otherReadAt).getTime() >= new Date(message.created_at).getTime() ? " · Seen" : ""}</time></div>)}</div>
           <form className="message-composer" onSubmit={event => { event.preventDefault(); void sendMessage(); }}><textarea value={draft} onChange={event => handleDraftChange(event.target.value)} onBlur={stopTyping} placeholder="Write a private message…" rows={1} maxLength={4000} aria-label="Write a private message"/><button type="button" className={recording ? "voice-record-button recording" : "voice-record-button"} onClick={recording ? stopVoiceRecording : () => void startVoiceRecording()} disabled={sending || uploadingVoice}>{uploadingVoice ? "Uploading…" : recording ? "Stop & send" : "🎙 Voice"}</button><button type="submit" disabled={sending || !draft.trim()}>{sending ? "…" : "Send ↗"}</button></form>
         </> : <div className="chat-empty"><div className="messages-empty-icon">✉</div><h2>Choose a conversation.</h2><p>Search a FutureNet member to start a private chat.</p></div>}
       </section>
