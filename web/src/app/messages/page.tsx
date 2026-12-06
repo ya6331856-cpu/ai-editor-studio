@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
@@ -48,6 +49,7 @@ export default function MessagesPage() {
   const supabase = useMemo(() => configured ? createClient() : null, [configured]);
   const selected = conversations.find(item => item.id === selectedId) ?? null;
   const visibleMessages = messages.filter(message => message.conversation_id === selectedId);
+  const isBlocked = selected?.kind === "direct" && blocked;
 
   useEffect(() => () => {
     if (recordingTimerRef.current) clearTimeout(recordingTimerRef.current);
@@ -289,13 +291,13 @@ export default function MessagesPage() {
     await loadConversations(userId); setSelectedId(group.id); setSending(false);
   }
 
-  async function refreshBlockState(personId: string) {
+  const refreshBlockState = useCallback(async (personId: string) => {
     if (!supabase || !userId || !personId) { setBlocked(false); return; }
     const { data } = await supabase.from("user_blocks").select("blocked_id").eq("blocker_id", userId).eq("blocked_id", personId).maybeSingle();
     setBlocked(Boolean(data));
-  }
+  }, [supabase, userId]);
 
-  useEffect(() => { if (selected?.kind === "direct" && selected.person.id) void refreshBlockState(selected.person.id); else setBlocked(false); }, [selectedId, selected?.kind, selected?.person.id]);
+  useEffect(() => { if (selected?.kind === "direct" && selected.person.id) void refreshBlockState(selected.person.id); }, [refreshBlockState, selected?.kind, selected?.person.id]);
 
   async function toggleBlock() {
     if (!supabase || !selected?.person.id) return;
@@ -320,7 +322,7 @@ export default function MessagesPage() {
   }
 
   async function uploadAttachment(file: File) {
-    if (!supabase || !userId || !selectedId || blocked) return;
+    if (!supabase || !userId || !selectedId || isBlocked) return;
     const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf", "text/plain"];
     if (!allowed.includes(file.type)) { setNotice("Sirf JPG, PNG, WEBP, GIF, PDF ya TXT files allowed hain."); return; }
     if (file.size > 15 * 1024 * 1024) { setNotice("Attachment 15 MB se chhoti honi chahiye."); return; }
@@ -356,7 +358,6 @@ export default function MessagesPage() {
     if (!supabase) return;
     let active = true;
     const attachmentMessages = messages.filter(message => message.conversation_id === selectedId && (message.message_type === "image" || message.message_type === "file") && message.media_path);
-    if (!attachmentMessages.length) { setAttachmentUrls({}); return; }
     void Promise.all(attachmentMessages.map(async message => {
       const { data } = await supabase.storage.from("chat-attachments").createSignedUrl(message.media_path!, 3600);
       return data?.signedUrl ? [message.id, data.signedUrl] as const : null;
@@ -365,7 +366,7 @@ export default function MessagesPage() {
   }, [supabase, messages, selectedId]);
 
   async function startVoiceRecording() {
-    if (!supabase || !userId || !selectedId || recording || uploadingVoice || blocked) return;
+    if (!supabase || !userId || !selectedId || recording || uploadingVoice || isBlocked) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") { setNotice("Is browser mein voice recording supported nahi hai."); return; }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -398,7 +399,7 @@ export default function MessagesPage() {
 
   async function sendMessage() {
     const body = draft.trim();
-    if (!body || !supabase || !userId || !selectedId || blocked) return;
+    if (!body || !supabase || !userId || !selectedId || isBlocked) return;
     stopTyping();
     setSending(true); setNotice("");
     const { data, error } = await supabase.from("messages")
@@ -429,8 +430,8 @@ export default function MessagesPage() {
       </aside>
       <section className="chat-panel">
         {selected ? <><header className="chat-header"><button type="button" className="mobile-inbox-back" onClick={() => setSelectedId("")} aria-label="Back to inbox">←</button><span className="message-avatar large" style={selected.person.avatar_url ? { backgroundImage: `url("${selected.person.avatar_url}")` } : undefined}>{selected.person.avatar_url ? null : initials(selected.person.display_name)}</span><div><strong>{selected.person.display_name}</strong><small>{selected.kind === "group" ? selected.memberCount + " members · " + (selected.isAdmin ? "Admin" : "Member") : "@" + (selected.person.username ?? "member") + " · " + (otherOnline ? "Active in chat" : "Offline")}</small>{otherTyping && <span className="typing-indicator" aria-live="polite">Typing…</span>}</div>{selected.kind === "direct" && selected.person.username && <Link href={"/u/"+selected.person.username}>View profile ↗</Link>}{selected.kind === "direct" && <button type="button" onClick={() => void toggleBlock()}>{blocked ? "Unblock" : "Block"}</button>}<button type="button" onClick={() => void reportSelected()}>Report</button></header>
-          <div className="chat-history">{messagesLoading ? <p className="messages-muted">Loading messages…</p> : visibleMessages.length === 0 ? <div className="chat-start"><span>✦</span><strong>Say hello.</strong><p>Your private conversation starts here.</p></div> : visibleMessages.map(message => <div key={message.id} className={message.sender_id === userId ? "message-bubble own" : "message-bubble"}>{message.message_type === "voice" ? <div className="voice-message"><span>🎤 Voice note</span>{audioUrls[message.id] ? <audio controls preload="none" src={audioUrls[message.id]} /> : <small>Loading secure audio…</small>}<small>{Math.max(1, Math.round((message.duration_ms ?? 0) / 1000))} sec</small></div> : message.message_type === "image" ? (attachmentUrls[message.id] ? <a href={attachmentUrls[message.id]} target="_blank" rel="noreferrer"><img className="chat-attachment-image" src={attachmentUrls[message.id]} alt="Shared image"/></a> : <small>Loading secure image…</small>) : message.message_type === "file" ? (attachmentUrls[message.id] ? <a className="chat-attachment-file" href={attachmentUrls[message.id]} target="_blank" rel="noreferrer">▤ Open attachment</a> : <small>Loading secure file…</small>) : <p>{message.body}</p>}<time>{time(message.created_at)}{selected.otherReadAt && message.sender_id === userId && new Date(selected.otherReadAt).getTime() >= new Date(message.created_at).getTime() ? " · Seen" : ""}</time></div>)}</div>
-          <form className="message-composer" onSubmit={event => { event.preventDefault(); void sendMessage(); }}><textarea disabled={blocked} value={draft} onChange={event => handleDraftChange(event.target.value)} onBlur={stopTyping} placeholder="Write a private message…" rows={1} maxLength={4000} aria-label="Write a private message"/><input ref={attachmentInputRef} type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain" onChange={event => { const file = event.target.files?.[0]; if (file) void uploadAttachment(file); event.currentTarget.value = ""; }}/><button type="button" className="attach-file-button" onClick={() => attachmentInputRef.current?.click()} disabled={blocked || sending || uploadingAttachment || uploadingVoice}>{uploadingAttachment ? "Uploading…" : "＋ Attach"}</button><button type="button" className={recording ? "voice-record-button recording" : "voice-record-button"} onClick={recording ? stopVoiceRecording : () => void startVoiceRecording()} disabled={blocked || sending || uploadingVoice || uploadingAttachment}>{uploadingVoice ? "Uploading…" : recording ? "Stop & send" : "🎙 Voice"}</button><button type="submit" disabled={blocked || sending || !draft.trim()}>{sending ? "…" : "Send ↗"}</button></form>
+          <div className="chat-history">{messagesLoading ? <p className="messages-muted">Loading messages…</p> : visibleMessages.length === 0 ? <div className="chat-start"><span>✦</span><strong>Say hello.</strong><p>Your private conversation starts here.</p></div> : visibleMessages.map(message => <div key={message.id} className={message.sender_id === userId ? "message-bubble own" : "message-bubble"}>{message.message_type === "voice" ? <div className="voice-message"><span>🎤 Voice note</span>{audioUrls[message.id] ? <audio controls preload="none" src={audioUrls[message.id]} /> : <small>Loading secure audio…</small>}<small>{Math.max(1, Math.round((message.duration_ms ?? 0) / 1000))} sec</small></div> : message.message_type === "image" ? (attachmentUrls[message.id] ? <a href={attachmentUrls[message.id]} target="_blank" rel="noreferrer"><Image className="chat-attachment-image" src={attachmentUrls[message.id]} alt="Shared image" width={320} height={320} unoptimized/></a> : <small>Loading secure image…</small>) : message.message_type === "file" ? (attachmentUrls[message.id] ? <a className="chat-attachment-file" href={attachmentUrls[message.id]} target="_blank" rel="noreferrer">▤ Open attachment</a> : <small>Loading secure file…</small>) : <p>{message.body}</p>}<time>{time(message.created_at)}{selected.otherReadAt && message.sender_id === userId && new Date(selected.otherReadAt).getTime() >= new Date(message.created_at).getTime() ? " · Seen" : ""}</time></div>)}</div>
+          <form className="message-composer" onSubmit={event => { event.preventDefault(); void sendMessage(); }}><textarea disabled={isBlocked} value={draft} onChange={event => handleDraftChange(event.target.value)} onBlur={stopTyping} placeholder="Write a private message…" rows={1} maxLength={4000} aria-label="Write a private message"/><input ref={attachmentInputRef} type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain" onChange={event => { const file = event.target.files?.[0]; if (file) void uploadAttachment(file); event.currentTarget.value = ""; }}/><button type="button" className="attach-file-button" onClick={() => attachmentInputRef.current?.click()} disabled={isBlocked || sending || uploadingAttachment || uploadingVoice}>{uploadingAttachment ? "Uploading…" : "＋ Attach"}</button><button type="button" className={recording ? "voice-record-button recording" : "voice-record-button"} onClick={recording ? stopVoiceRecording : () => void startVoiceRecording()} disabled={isBlocked || sending || uploadingVoice || uploadingAttachment}>{uploadingVoice ? "Uploading…" : recording ? "Stop & send" : "🎙 Voice"}</button><button type="submit" disabled={isBlocked || sending || !draft.trim()}>{sending ? "…" : "Send ↗"}</button></form>
         </> : <div className="chat-empty"><div className="messages-empty-icon">✉</div><h2>Choose a conversation.</h2><p>Search a FutureNet member or create a group chat.</p></div>}
       </section>
     </section>
