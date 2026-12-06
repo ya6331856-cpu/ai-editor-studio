@@ -7,7 +7,7 @@ import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 type NoticeRow = {
   id: string;
   actor_id: string | null;
-  type: "follow" | "message";
+  type: "follow" | "message" | "like" | "comment";
   entity_id: string | null;
   created_at: string;
   read_at: string | null;
@@ -84,8 +84,8 @@ export default function NotificationsPage() {
       {loading ? <p className="notifications-muted">Loading notifications…</p> : items.length === 0 ? <div className="notifications-empty"><h2>You're all caught up.</h2><p>New follows and private message alerts will appear here.</p></div> :
         <div className="notifications-list">{items.map(item => {
           const actor = item.actor_id ? actors[item.actor_id] : null;
-          const href = item.type === "message" ? "/messages" : actor?.username ? "/u/" + actor.username : "/profile";
-          const description = item.type === "follow" ? "started following you." : "sent you a private message.";
+          const href = item.type === "message" ? "/messages" : item.type === "follow" ? (actor?.username ? "/u/" + actor.username : "/profile") : "/";
+          const description = item.type === "follow" ? "started following you." : item.type === "message" ? "sent you a private message." : item.type === "like" ? "liked your post." : "commented on your post.";
           return <article key={item.id} className={item.read_at ? "notification-item" : "notification-item unread"}>
             <Link href={href} onClick={() => { if (!item.read_at) void markRead(item.id); }} className="notification-main">
               <span className="notification-avatar">{actor?.display_name?.slice(0, 1).toUpperCase() ?? "F"}</span>
