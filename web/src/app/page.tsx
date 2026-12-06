@@ -54,7 +54,6 @@ export default function HomePage() {
   const [posts, setPosts] = useState(initialPosts);
   const [draft, setDraft] = useState("");
   const [liked, setLiked] = useState<number[]>([]);
-  const [following, setFollowing] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
 
