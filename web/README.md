@@ -60,3 +60,13 @@ The email/password signup, six-digit OTP verification UI, sign-in, session refre
 Only the Supabase publishable key belongs in the `NEXT_PUBLIC_` variable. Never place a service-role or secret key in frontend code or a `NEXT_PUBLIC_` variable.
 
 The public account launch should wait until FutureNet Terms and Privacy Policy are reviewed and published. The current login screen is a pre-launch setup screen.
+
+
+## Live posts and feed foundation
+
+- Public text posts are stored in Supabase `public.posts` and displayed newest-first.
+- Authenticated users can create, update, and delete only their own posts (database RLS).
+- Appreciations use a unique user/post pair, preventing duplicate likes.
+- Comments are stored in `public.post_comments`; users can add and manage only their own comments.
+- Public feed reads include profile names and aggregate like/comment counts.
+- Photo/video uploads, post sharing, moderation tools, and realtime feed updates are not included in this stage.
