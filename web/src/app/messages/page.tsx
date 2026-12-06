@@ -35,6 +35,9 @@ export default function MessagesPage() {
   const [groupName, setGroupName] = useState("");
   const [groupMembers, setGroupMembers] = useState<Person[]>([]);
   const [managingGroup, setManagingGroup] = useState(false);
+  const [showGroupMembers, setShowGroupMembers] = useState(false);
+  const [groupPeople, setGroupPeople] = useState<ParticipantRow[]>([]);
+  const [loadingGroupPeople, setLoadingGroupPeople] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const attachmentInputRef = useRef<HTMLInputElement | null>(null);
@@ -316,6 +319,72 @@ export default function MessagesPage() {
     return () => { active = false; };
   }, [supabase, userId, selected?.kind, selected?.person.id]);
 
+
+  async function loadGroupPeople(conversationId: string) {
+    if (!supabase) return;
+    setLoadingGroupPeople(true);
+    const { data, error } = await supabase.from("conversation_participants")
+      .select("conversation_id,user_id,last_read_at,role,profiles!conversation_participants_user_id_fkey(id,username,display_name,avatar_url)")
+      .eq("conversation_id", conversationId);
+    if (error) setNotice("Group members load nahi ho sake.");
+    else setGroupPeople((data ?? []) as unknown as ParticipantRow[]);
+    setLoadingGroupPeople(false);
+  }
+
+  async function toggleGroupMembers() {
+    if (!selected || selected.kind !== "group") return;
+    if (showGroupMembers) {
+      setShowGroupMembers(false);
+      return;
+    }
+    setShowGroupMembers(true);
+    await loadGroupPeople(selected.id);
+  }
+
+  async function renameGroup() {
+    if (!supabase || !selected || selected.kind !== "group" || !selected.isAdmin) return;
+    const value = window.prompt("Naya group name likho (1–60 characters):", selected.person.display_name);
+    if (value === null) return;
+    const name = value.trim().slice(0, 60);
+    if (!name) { setNotice("Group name khaali nahi ho sakta."); return; }
+    const { error } = await supabase.from("conversations").update({ name }).eq("id", selected.id);
+    if (error) { setNotice("Group name update nahi hua. Admin permission check karo."); return; }
+    setNotice("Group name update ho gaya.");
+    await loadConversations(userId);
+  }
+
+  async function removeGroupMember(member: ParticipantRow) {
+    if (!supabase || !selected || selected.kind !== "group" || !selected.isAdmin || member.user_id === userId) return;
+    const memberName = member.profiles?.display_name || "is member";
+    if (!window.confirm(memberName + " ko group se remove karna hai?")) return;
+    const { error } = await supabase.from("conversation_participants").delete()
+      .eq("conversation_id", selected.id).eq("user_id", member.user_id);
+    if (error) {
+      setNotice(error.code === "23514" ? "Group mein kam se kam ek admin rehna zaroori hai." : "Member remove nahi ho saka.");
+      return;
+    }
+    setNotice(memberName + " ko group se remove kar diya.");
+    await loadGroupPeople(selected.id);
+    await loadConversations(userId);
+  }
+
+  async function leaveGroup() {
+    if (!supabase || !selected || selected.kind !== "group") return;
+    if (!window.confirm("Is group ko chhodna hai? Aap group ke messages dobara nahi dekh paayenge jab tak admin add na kare.")) return;
+    const conversationId = selected.id;
+    const { error } = await supabase.from("conversation_participants").delete()
+      .eq("conversation_id", conversationId).eq("user_id", userId);
+    if (error) {
+      setNotice(error.code === "23514" ? "Aap aakhri admin hain. Pehle kisi aur member ko admin banana hoga." : "Group leave nahi ho saka.");
+      return;
+    }
+    setShowGroupMembers(false);
+    setGroupPeople([]);
+    setSelectedId("");
+    setNotice("Aap group se leave kar chuke hain.");
+    await loadConversations(userId);
+  }
+
   async function toggleBlock() {
     if (!supabase || !selected?.person.id) return;
     if (!window.confirm(blocked ? "Is member ko unblock karna hai?" : "Is member ko block karna hai?")) return;
@@ -442,11 +511,12 @@ export default function MessagesPage() {
         <div className="messages-sidebar-head"><div><span className="eyebrow">YOUR INBOX</span><h1>Messages</h1></div><span className="messages-count">{conversations.length}</span></div>
         <div className="messages-group-tools"><button type="button" onClick={() => { setCreatingGroup(value => !value); setManagingGroup(false); setGroupMembers([]); setGroupName(""); setResults([]); setSearch(""); }}>{creatingGroup ? "Cancel group" : "＋ New group"}</button></div>{creatingGroup && <div className="group-create-panel"><input value={groupName} onChange={event => setGroupName(event.target.value.slice(0,60))} placeholder="Group name" aria-label="Group name"/><small>{groupMembers.length} members selected · Search and tap people to add</small><button type="button" disabled={sending || !groupName.trim() || groupMembers.length < 1} onClick={() => void createGroupConversation()}>Create group</button></div>}<label className="messages-search"><span>⌕</span><input value={search} onChange={event => { setResults([]); setSearch(event.target.value); }} placeholder={managingGroup ? "Search people to add to this group" : creatingGroup ? "Search members to add" : "Find someone by name or @username"} aria-label="Find a person"/></label>
         {results.length > 0 && <div className="message-search-results">{results.map(person => { const chosen = groupMembers.some(member => member.id === person.id); return <button key={person.id} disabled={recording || uploadingVoice || uploadingAttachment} onClick={() => void startConversation(person)}><span className="message-avatar" style={person.avatar_url ? { backgroundImage: `url("${person.avatar_url}")` } : undefined}>{person.avatar_url ? null : initials(person.display_name)}</span><span><strong>{person.display_name}</strong><small>@{person.username ?? "member"}</small></span><b>{creatingGroup ? (chosen ? "✓" : "＋") : managingGroup ? "Add" : "＋"}</b></button>; })}</div>}
-        <div className="conversation-list">{loading ? <p className="messages-muted">Loading inbox…</p> : conversations.length === 0 ? <p className="messages-muted">Abhi koi chat nahi hai. Search karke kisi member ko message bhejo.</p> : conversations.map(item => <button key={item.id} disabled={recording || uploadingVoice || uploadingAttachment} className={selectedId === item.id ? "conversation-item active" : "conversation-item"} onClick={() => setSelectedId(item.id)}><span className="message-avatar" style={item.person.avatar_url ? { backgroundImage: `url("${item.person.avatar_url}")` } : undefined}>{item.person.avatar_url ? null : initials(item.person.display_name)}</span><span className="conversation-copy"><strong>{item.kind === "group" ? "◉ " : ""}{item.person.display_name}</strong><small>{item.lastMessage ? (item.lastMessage.message_type === "voice" ? "🎤 Voice note" : item.lastMessage.message_type === "image" ? "▧ Photo" : item.lastMessage.message_type === "file" ? "▤ Attachment" : item.lastMessage.body) : item.kind === "group" ? item.memberCount + " members" : "Start your conversation"}</small></span><span className="conversation-time">{item.lastMessage ? time(item.lastMessage.created_at) : ""}</span></button>)}</div>
+        <div className="conversation-list">{loading ? <p className="messages-muted">Loading inbox…</p> : conversations.length === 0 ? <p className="messages-muted">Abhi koi chat nahi hai. Search karke kisi member ko message bhejo.</p> : conversations.map(item => <button key={item.id} disabled={recording || uploadingVoice || uploadingAttachment} className={selectedId === item.id ? "conversation-item active" : "conversation-item"} onClick={() => { setSelectedId(item.id); setShowGroupMembers(false); setManagingGroup(false); }}><span className="message-avatar" style={item.person.avatar_url ? { backgroundImage: `url("${item.person.avatar_url}")` } : undefined}>{item.person.avatar_url ? null : initials(item.person.display_name)}</span><span className="conversation-copy"><strong>{item.kind === "group" ? "◉ " : ""}{item.person.display_name}</strong><small>{item.lastMessage ? (item.lastMessage.message_type === "voice" ? "🎤 Voice note" : item.lastMessage.message_type === "image" ? "▧ Photo" : item.lastMessage.message_type === "file" ? "▤ Attachment" : item.lastMessage.body) : item.kind === "group" ? item.memberCount + " members" : "Start your conversation"}</small></span><span className="conversation-time">{item.lastMessage ? time(item.lastMessage.created_at) : ""}</span></button>)}</div>
         <Link className="messages-back-link" href="/">← Back to feed</Link>
       </aside>
       <section className="chat-panel">
-        {selected ? <><header className="chat-header"><button type="button" className="mobile-inbox-back" onClick={() => setSelectedId("")} aria-label="Back to inbox">←</button><span className="message-avatar large" style={selected.person.avatar_url ? { backgroundImage: `url("${selected.person.avatar_url}")` } : undefined}>{selected.person.avatar_url ? null : initials(selected.person.display_name)}</span><div><strong>{selected.person.display_name}</strong><small>{selected.kind === "group" ? selected.memberCount + " members · " + (selected.isAdmin ? "Admin" : "Member") : "@" + (selected.person.username ?? "member") + " · " + (otherOnline ? "Active in chat" : "Offline")}</small>{otherTyping && <span className="typing-indicator" aria-live="polite">Typing…</span>}</div>{selected.kind === "direct" && selected.person.username && <Link href={"/u/"+selected.person.username}>View profile ↗</Link>}{selected.kind === "group" && selected.isAdmin && <button type="button" onClick={() => { setManagingGroup(value => !value); setCreatingGroup(false); setSearch(""); setResults([]); }}>{managingGroup ? "Done" : "＋ Add members"}</button>}{selected.kind === "direct" && <button type="button" onClick={() => void toggleBlock()}>{blocked ? "Unblock" : "Block"}</button>}<button type="button" onClick={() => void reportSelected()}>Report</button></header>
+        {selected ? <><header className="chat-header"><button type="button" className="mobile-inbox-back" onClick={() => setSelectedId("")} aria-label="Back to inbox">←</button><span className="message-avatar large" style={selected.person.avatar_url ? { backgroundImage: `url("${selected.person.avatar_url}")` } : undefined}>{selected.person.avatar_url ? null : initials(selected.person.display_name)}</span><div><strong>{selected.person.display_name}</strong><small>{selected.kind === "group" ? selected.memberCount + " members · " + (selected.isAdmin ? "Admin" : "Member") : "@" + (selected.person.username ?? "member") + " · " + (otherOnline ? "Active in chat" : "Offline")}</small>{otherTyping && <span className="typing-indicator" aria-live="polite">Typing…</span>}</div>{selected.kind === "direct" && selected.person.username && <Link href={"/u/"+selected.person.username}>View profile ↗</Link>}{selected.kind === "group" && <button type="button" onClick={() => void toggleGroupMembers()}>{showGroupMembers ? "Hide members" : "Members"}</button>}{selected.kind === "group" && selected.isAdmin && <button type="button" onClick={() => void renameGroup()}>Rename</button>}{selected.kind === "group" && selected.isAdmin && <button type="button" onClick={() => { setManagingGroup(value => !value); setCreatingGroup(false); setSearch(""); setResults([]); }}>{managingGroup ? "Done" : "＋ Add members"}</button>}{selected.kind === "group" && <button type="button" onClick={() => void leaveGroup()}>Leave group</button>}{selected.kind === "direct" && <button type="button" onClick={() => void toggleBlock()}>{blocked ? "Unblock" : "Block"}</button>}<button type="button" onClick={() => void reportSelected()}>Report</button></header>
+          {showGroupMembers && selected.kind === "group" && <div className="group-members-panel"><div className="group-members-title"><strong>Group members</strong><span>{groupPeople.length} people</span></div>{loadingGroupPeople ? <p className="messages-muted">Loading members…</p> : groupPeople.map(member => <div className="group-member-row" key={member.user_id}><span className="group-member-avatar">{initials(member.profiles?.display_name || "FutureNet member")}</span><span className="group-member-copy"><strong>{member.profiles?.display_name || "FutureNet member"}{member.user_id === userId ? " (You)" : ""}</strong><small>{member.profiles?.username ? "@"+member.profiles.username+" · " : ""}{member.role === "admin" ? "Admin" : "Member"}</small></span>{selected.isAdmin && member.user_id !== userId && <button type="button" onClick={() => void removeGroupMember(member)}>Remove</button>}</div>)}</div>}
           <div className="chat-history">{messagesLoading ? <p className="messages-muted">Loading messages…</p> : visibleMessages.length === 0 ? <div className="chat-start"><span>✦</span><strong>Say hello.</strong><p>Your private conversation starts here.</p></div> : visibleMessages.map(message => <div key={message.id} className={message.sender_id === userId ? "message-bubble own" : "message-bubble"}>{message.message_type === "voice" ? <div className="voice-message"><span>🎤 Voice note</span>{audioUrls[message.id] ? <audio controls preload="none" src={audioUrls[message.id]} /> : <small>Loading secure audio…</small>}<small>{Math.max(1, Math.round((message.duration_ms ?? 0) / 1000))} sec</small></div> : message.message_type === "image" ? (attachmentUrls[message.id] ? <a href={attachmentUrls[message.id]} target="_blank" rel="noreferrer"><Image className="chat-attachment-image" src={attachmentUrls[message.id]} alt="Shared image" width={320} height={320} unoptimized/></a> : <small>Loading secure image…</small>) : message.message_type === "file" ? (attachmentUrls[message.id] ? <a className="chat-attachment-file" href={attachmentUrls[message.id]} target="_blank" rel="noreferrer">▤ Open attachment</a> : <small>Loading secure file…</small>) : <p>{message.body}</p>}<time>{time(message.created_at)}{selected.otherReadAt && message.sender_id === userId && new Date(selected.otherReadAt).getTime() >= new Date(message.created_at).getTime() ? " · Seen" : ""}</time></div>)}</div>
           <form className="message-composer" onSubmit={event => { event.preventDefault(); void sendMessage(); }}><textarea disabled={isBlocked} value={draft} onChange={event => handleDraftChange(event.target.value)} onBlur={stopTyping} placeholder="Write a private message…" rows={1} maxLength={4000} aria-label="Write a private message"/><input ref={attachmentInputRef} type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain" onChange={event => { const file = event.target.files?.[0]; if (file) void uploadAttachment(file); event.currentTarget.value = ""; }}/><button type="button" className="attach-file-button" onClick={() => attachmentInputRef.current?.click()} disabled={isBlocked || sending || uploadingAttachment || uploadingVoice}>{uploadingAttachment ? "Uploading…" : "＋ Attach"}</button><button type="button" className={recording ? "voice-record-button recording" : "voice-record-button"} onClick={recording ? stopVoiceRecording : () => void startVoiceRecording()} disabled={isBlocked || sending || uploadingVoice || uploadingAttachment}>{uploadingVoice ? "Uploading…" : recording ? "Stop & send" : "🎙 Voice"}</button><button type="submit" disabled={isBlocked || sending || !draft.trim()}>{sending ? "…" : "Send ↗"}</button></form>
         </> : <div className="chat-empty"><div className="messages-empty-icon">✉</div><h2>Choose a conversation.</h2><p>Search a FutureNet member or create a group chat.</p></div>}
