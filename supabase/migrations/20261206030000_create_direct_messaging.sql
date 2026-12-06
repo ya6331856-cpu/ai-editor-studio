@@ -25,6 +25,7 @@ create table public.messages (
 );
 create index messages_conversation_created_idx on public.messages(conversation_id, created_at desc);
 create index messages_sender_idx on public.messages(sender_id);
+create index conversations_created_by_idx on public.conversations(created_by);
 
 alter table public.conversations enable row level security;
 alter table public.conversation_participants enable row level security;
@@ -78,10 +79,10 @@ grant update (body, edited_at) on public.messages to authenticated;
 
 do $$
 begin
-  if not exists (
-    select 1 from pg_publication_tables
-    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'messages'
-  ) then
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'messages') then
     alter publication supabase_realtime add table public.messages;
+  end if;
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'conversation_participants') then
+    alter publication supabase_realtime add table public.conversation_participants;
   end if;
 end $$;
