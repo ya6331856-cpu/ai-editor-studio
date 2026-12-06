@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import {useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import {createClient,isSupabaseConfigured} from "@/lib/supabase/client";
 type Profile={username:string|null;display_name:string;avatar_url:string|null};
@@ -8,22 +8,40 @@ type Post={id:string;content:string;created_at:string;post_likes:{count:number}[
 const compact=(n:number|string)=>typeof n==="string"?n:n>=1e6?(n/1e6).toFixed(1)+"M":n>=1e3?(n/1e3).toFixed(1)+"K":String(n);
 export default function CreatorStudioPage(){
  const router=useRouter();const [profile,setProfile]=useState<Profile|null>(null);const [posts,setPosts]=useState<Post[]>([]);
- const [stats,setStats]=useState<(number|string)[]>([0,0,0]);const [loading,setLoading]=useState(true);const [notice,setNotice]=useState("");const [postsError,setPostsError]=useState(false);
- useEffect(()=>{let active=true;async function load(){
-  if(!isSupabaseConfigured()){setNotice("Account service abhi connected nahi hai.");setLoading(false);return;}
-  const db=createClient();const {data:{user}}=await db.auth.getUser();if(!user){router.replace("/login");return;}
-  const [p,recent,followers,following]=await Promise.all([
-   db.from("profiles").select("username,display_name,avatar_url").eq("id",user.id).maybeSingle(),
-   db.from("posts").select("id,content,created_at,post_likes(count),post_comments(count)",{count:"exact"}).eq("user_id",user.id).order("created_at",{ascending:false}).limit(5),
-   db.from("follows").select("follower_id",{count:"exact",head:true}).eq("following_id",user.id),
-   db.from("follows").select("following_id",{count:"exact",head:true}).eq("follower_id",user.id)
-  ]);
-  if(!active)return;if(p.error){setNotice("Profile details load nahi ho paaye. Refresh karke dobara try karo.");setLoading(false);return;}if(!p.data){router.replace("/profile/setup");return;}
-  setProfile(p.data as Profile);setPostsError(Boolean(recent.error));setPosts((recent.data??[]) as unknown as Post[]);setStats([recent.error?"—":recent.count??0,followers.error?"—":followers.count??0,following.error?"—":following.count??0]);if(recent.error||followers.error||following.error)setNotice("Kuch creator statistics abhi load nahi ho paaye.");setLoading(false);
- }void load();return()=>{active=false};},[router]);
+ const [stats,setStats]=useState<(number|string)[]>([0,0,0]);const [loading,setLoading]=useState(true);const [refreshing,setRefreshing]=useState(false);const [notice,setNotice]=useState("");const [postsError,setPostsError]=useState(false);
+ const inFlight=useRef(false);const active=useRef(true);
+ const loadDashboard=useCallback(async(quiet=false)=>{
+  if(inFlight.current)return;inFlight.current=true;
+  if(quiet)setRefreshing(true);else setLoading(true);
+  try{
+   if(!isSupabaseConfigured()){setNotice("Account service abhi connected nahi hai.");return;}
+   const db=createClient();const {data:{user},error:authError}=await db.auth.getUser();
+   if(!active.current)return;if(authError)throw authError;
+   if(!user){router.replace("/login");return;}
+   const [p,recent,followers,following]=await Promise.all([
+    db.from("profiles").select("username,display_name,avatar_url").eq("id",user.id).maybeSingle(),
+    db.from("posts").select("id,content,created_at,post_likes(count),post_comments(count)",{count:"exact"}).eq("user_id",user.id).order("created_at",{ascending:false}).limit(5),
+    db.from("follows").select("follower_id",{count:"exact",head:true}).eq("following_id",user.id),
+    db.from("follows").select("following_id",{count:"exact",head:true}).eq("follower_id",user.id)
+   ]);
+   if(!active.current)return;
+   if(p.error){setNotice("Profile details load nahi ho paaye. Refresh karke dobara try karo.");return;}
+   if(!p.data){router.replace("/profile/setup");return;}
+   setProfile(p.data as Profile);setPostsError(Boolean(recent.error));setPosts((recent.data??[]) as unknown as Post[]);
+   setStats([recent.error?"—":recent.count??0,followers.error?"—":followers.count??0,following.error?"—":following.count??0]);
+   setNotice(recent.error||followers.error||following.error?"Kuch creator statistics abhi load nahi ho paaye.":"");
+  }catch{if(active.current)setNotice("Network issue ki wajah se Creator Studio refresh nahi ho saka.");}
+  finally{inFlight.current=false;if(active.current){setLoading(false);setRefreshing(false);}}
+ },[router]);
+ useEffect(()=>{
+  active.current=true;void loadDashboard();
+  const refreshOnReturn=()=>{if(document.visibilityState==="visible")void loadDashboard(true);};
+  window.addEventListener("focus",refreshOnReturn);document.addEventListener("visibilitychange",refreshOnReturn);
+  return()=>{active.current=false;window.removeEventListener("focus",refreshOnReturn);document.removeEventListener("visibilitychange",refreshOnReturn);};
+ },[loadDashboard]);
  if(loading)return <main className="creator-studio-page"><p className="creator-studio-loading">Preparing your studio…</p></main>;
  return <main className="creator-studio-page">
-  <header className="creator-studio-top"><Link className="brand" href="/"><span className="brand-mark">F</span><span>FutureNet <b>Social</b></span></Link><Link href="/profile">← Your profile</Link></header>
+  <header className="creator-studio-top"><Link className="brand" href="/"><span className="brand-mark">F</span><span>FutureNet <b>Social</b></span></Link><div className="creator-studio-header-actions"><button type="button" onClick={()=>void loadDashboard(true)} disabled={refreshing}>{refreshing?"Refreshing…":"Refresh data ↻"}</button><Link href="/profile">← Your profile</Link></div></header>
   <section className="creator-studio-heading"><span>FUTURENET FOR CREATORS</span><h1>Creator Studio.</h1><p>Your work, your audience, your progress — in one place.</p></section>
   {notice&&<p className="creator-studio-notice" role="status">{notice}</p>}
   {!profile&&notice&&<Link className="creator-studio-back" href="/profile">Return to your profile ↗</Link>}
