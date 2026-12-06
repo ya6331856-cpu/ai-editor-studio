@@ -31,7 +31,8 @@ export default function PublicProfilePage(){
   ]);
   if(!active)return;
   if(auth.user)setViewerId(auth.user.id);
-  if(error||!found){setProfile(null);setLoading(false);return;}
+  if(error){setNotice("Profile load nahi ho paayi. Internet check karke dobara try karo.");setProfile(null);setLoading(false);return;}
+  if(!found){setProfile(null);setLoading(false);return;}
   setProfile(found as Profile);
   const [postResult,followerResult,followingResult]=await Promise.all([
    supabase.from("posts").select("id,content,created_at,post_likes(count),post_comments(count)",{count:"exact"}).eq("user_id",found.id).order("created_at",{ascending:false}).limit(50),
@@ -75,7 +76,7 @@ export default function PublicProfilePage(){
  }
 
  if(loading)return <main className="public-profile-page"><div className="public-profile-card"><p>Profile load ho rahi hai…</p></div></main>;
- if(!profile)return <main className="public-profile-page"><div className="public-profile-card profile-not-found"><Link className="brand auth-brand" href="/"><span className="brand-mark">F</span><span>FutureNet <b>Social</b></span></Link><h1>Profile nahi mili.</h1><p>Username check karo ya FutureNet feed par wapas jao.</p><Link className="primary-button" href="/">Back to home ↗</Link></div></main>;
+ if(!profile)return <main className="public-profile-page"><div className="public-profile-card profile-not-found"><Link className="brand auth-brand" href="/"><span className="brand-mark">F</span><span>FutureNet <b>Social</b></span></Link><h1>{notice?"Profile load nahi ho paayi.":"Profile nahi mili."}</h1><p>{notice||"Username check karo ya FutureNet feed par wapas jao."}</p><Link className="primary-button" href="/">Back to home ↗</Link></div></main>;
 
  const ownProfile=viewerId===profile.id;
  const website=profile.website_url&&/^https?:\/\//i.test(profile.website_url)?profile.website_url:null;
