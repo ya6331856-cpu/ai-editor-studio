@@ -8,14 +8,14 @@ import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 type Profile = { id:string; username:string|null; display_name:string; bio:string; avatar_url:string|null; website_url:string|null };
 type Post = { id:string; content:string; created_at:string; post_likes:{count:number}[]; post_comments:{count:number}[] };
 
-function initials(name:string){return name.trim().split(/\\s+/).slice(0,2).map(x=>x[0]?.toUpperCase()??"").join("")||"FN";}
+function initials(name:string){return name.trim().split(/\s+/).slice(0,2).map(x=>x[0]?.toUpperCase()??"").join("")||"FN";}
 function timeAgo(value:string){const seconds=Math.max(0,Math.floor((Date.now()-new Date(value).getTime())/1000));return seconds<60?"just now":seconds<3600?`${Math.floor(seconds/60)}m ago`:seconds<86400?`${Math.floor(seconds/3600)}h ago`:`${Math.floor(seconds/86400)}d ago`;}
 
 export default function PublicProfilePage(){
  const params=useParams<{username:string}>();
  const username=decodeURIComponent(params.username??"").toLowerCase();
  const [profile,setProfile]=useState<Profile|null>(null),[posts,setPosts]=useState<Post[]>([]);
- const [viewerId,setViewerId]=useState(""),[isFollowing,setIsFollowing]=useState(false);
+ const [postCount,setPostCount]=useState(0),[viewerId,setViewerId]=useState(""),[isFollowing,setIsFollowing]=useState(false);
  const [followers,setFollowers]=useState(0),[following,setFollowing]=useState(0);
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const configured=isSupabaseConfigured(),supabase=useMemo(()=>configured?createClient():null,[configured]);
@@ -30,17 +30,20 @@ export default function PublicProfilePage(){
   if(auth.user)setViewerId(auth.user.id);
   if(error||!found){setProfile(null);setLoading(false);return;}
   setProfile(found as Profile);
-  const [postResult,followerResult,followingResult,followResult]=await Promise.all([
-   supabase.from("posts").select("id,content,created_at,post_likes(count),post_comments(count)").eq("user_id",found.id).order("created_at",{ascending:false}).limit(50),
+  const [postResult,followerResult,followingResult]=await Promise.all([
+   supabase.from("posts").select("id,content,created_at,post_likes(count),post_comments(count)",{count:"exact"}).eq("user_id",found.id).order("created_at",{ascending:false}).limit(50),
    supabase.from("follows").select("follower_id",{count:"exact",head:true}).eq("following_id",found.id),
-   supabase.from("follows").select("following_id",{count:"exact",head:true}).eq("follower_id",found.id),
-   auth.user&&auth.user.id!==found.id?supabase.from("follows").select("follower_id").eq("follower_id",auth.user.id).eq("following_id",found.id).maybeSingle():Promise.resolve({data:null,error:null})
+   supabase.from("follows").select("following_id",{count:"exact",head:true}).eq("follower_id",found.id)
   ]);
   if(!active)return;
   if(postResult.error)setNotice("Posts load nahi ho sake.");
-  setPosts((postResult.data??[]) as unknown as Post[]);
+  setPosts((postResult.data??[]) as unknown as Post[]);setPostCount(postResult.count??0);
   setFollowers(followerResult.count??0);setFollowing(followingResult.count??0);
-  setIsFollowing(Boolean(followResult.data));setLoading(false);
+  if(auth.user&&auth.user.id!==found.id){
+   const {data:follow}=await supabase.from("follows").select("follower_id").eq("follower_id",auth.user.id).eq("following_id",found.id).maybeSingle();
+   if(active)setIsFollowing(Boolean(follow));
+  }
+  if(active)setLoading(false);
  }void load();return()=>{active=false};},[supabase,username]);
 
  async function toggleFollow(){
@@ -60,6 +63,7 @@ export default function PublicProfilePage(){
  if(!profile)return <main className="public-profile-page"><div className="public-profile-card profile-not-found"><Link className="brand auth-brand" href="/"><span className="brand-mark">F</span><span>FutureNet <b>Social</b></span></Link><h1>Profile nahi mili.</h1><p>Username check karo ya FutureNet feed par wapas jao.</p><Link className="primary-button" href="/">Back to home ↗</Link></div></main>;
 
  const ownProfile=viewerId===profile.id;
+ const website=profile.website_url&&/^https?:\/\//i.test(profile.website_url)?profile.website_url:null;
  return <main className="public-profile-page">
   <div className="public-profile-wrap">
    <header className="public-profile-top"><Link className="brand" href="/"><span className="brand-mark">F</span><span>FutureNet <b>Social</b></span></Link><Link className="header-auth-link" href="/">Home feed</Link></header>
@@ -70,8 +74,8 @@ export default function PublicProfilePage(){
      <div className="public-profile-actions">{ownProfile?<Link className="profile-edit-button" href="/profile/setup">Edit profile ↗</Link>:<button className="profile-edit-button" onClick={()=>void toggleFollow()} disabled={busy}>{busy?"Please wait…":isFollowing?"Following ✓":"Follow +"}</button>}</div>
      <h1>{profile.display_name}</h1><p className="public-profile-username">@{profile.username}</p>
      {profile.bio&&<p className="public-profile-bio">{profile.bio}</p>}
-     {profile.website_url&&<a className="public-profile-website" href={profile.website_url} target="_blank" rel="noreferrer">{profile.website_url}</a>}
-     <div className="public-profile-stats"><div><strong>{posts.length}</strong><span>Posts</span></div><div><strong>{followers}</strong><span>Followers</span></div><div><strong>{following}</strong><span>Following</span></div></div>
+     {website&&<a className="public-profile-website" href={website} target="_blank" rel="noreferrer">{website}</a>}
+     <div className="public-profile-stats"><div><strong>{postCount}</strong><span>Posts</span></div><div><strong>{followers}</strong><span>Followers</span></div><div><strong>{following}</strong><span>Following</span></div></div>
      {notice&&<p className="inline-notice" role="status">{notice}</p>}
     </div>
    </section>
