@@ -84,7 +84,11 @@ export default function MessagesPage() {
     if (ownError) { setNotice("Chats load nahi ho sake. Database permissions check karo."); return; }
     const ids = (ownRows ?? []).map(row => row.conversation_id);
     if (!ids.length) { setConversations([]); setLoading(false); return; }
-    const [{ data: conversationRows }, { data: participantRows }, { data: messageRows }] = await Promise.all([
+    const [
+      { data: conversationRows, error: conversationError },
+      { data: participantRows, error: participantError },
+      { data: messageRows, error: messageError },
+    ] = await Promise.all([
       supabase.from("conversations").select("id,updated_at").in("id", ids),
       supabase.from("conversation_participants")
         .select("conversation_id,user_id,last_read_at,profiles!conversation_participants_user_id_fkey(id,username,display_name,avatar_url)")
@@ -92,6 +96,11 @@ export default function MessagesPage() {
       supabase.from("messages").select("id,conversation_id,sender_id,body,created_at,edited_at,message_type,media_path,media_mime_type,duration_ms")
         .in("conversation_id", ids).order("created_at", { ascending: false }).limit(250)
     ]);
+    if (conversationError || participantError || messageError) {
+      setNotice("Chats ki details load nahi ho paayi. Connection ya database permissions check karo.");
+      setLoading(false);
+      return;
+    }
     const latest = new Map<string, Message>();
     for (const message of (messageRows ?? []) as Message[]) if (!latest.has(message.conversation_id)) latest.set(message.conversation_id, message);
     const built: Conversation[] = [];
