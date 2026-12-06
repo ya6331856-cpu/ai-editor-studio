@@ -265,3 +265,14 @@ button.profile-edit-button:disabled{opacity:.55;cursor:wait}
 .typing-indicator{display:inline-flex;align-items:center;gap:5px;margin-top:5px;color:#8ce8cb;font-size:9px}
 .typing-indicator::before{content:"";width:6px;height:6px;border-radius:50%;background:#8ce8cb;box-shadow:0 0 0 3px rgba(140,232,203,.12);animation:fn-typing-pulse 1s ease-in-out infinite}
 @keyframes fn-typing-pulse{50%{opacity:.35;transform:scale(.8)}}
+
+
+/* FutureNet private voice notes */
+.voice-message{display:grid;gap:7px;min-width:min(240px,65vw)}
+.voice-message>span{font-size:10px;font-weight:800;color:var(--mint)}
+.voice-message audio{display:block;width:100%;max-width:280px;height:38px}
+.voice-message>small{font-size:9px;color:var(--muted)}
+.voice-record-button{height:40px;flex:none;border:1px solid rgba(140,232,203,.28);border-radius:10px;background:#172638;color:var(--mint);padding:0 12px;font-size:10px;font-weight:800;white-space:nowrap}
+.voice-record-button.recording{background:rgba(255,100,100,.14);border-color:rgba(255,100,100,.45);color:#ff9a9a}
+.voice-record-button:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:760px){.voice-record-button{padding:0 8px;font-size:9px}.voice-message{min-width:min(190px,58vw)}}
