@@ -425,3 +425,37 @@ body{background:#000!important}
 button:disabled{opacity:.48;cursor:not-allowed}
 a,button,input,textarea{-webkit-tap-highlight-color:transparent}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+
+/* Messaging: dedicated mobile inbox and conversation views */
+.mobile-inbox-back{display:none}
+@media(max-width:760px){
+ .messages-page{padding:10px 10px calc(10px + env(safe-area-inset-bottom))}
+ .messages-top{height:46px;margin-bottom:10px}
+ .messages-layout{height:calc(100dvh - 116px);min-height:390px;display:grid;grid-template-columns:minmax(0,1fr);border-radius:15px}
+ .messages-layout:not(:has(.chat-header)) .messages-sidebar{display:flex;border:0;padding:15px}
+ .messages-layout:not(:has(.chat-header)) .chat-panel{display:none}
+ .messages-layout:has(.chat-header) .messages-sidebar{display:none}
+ .messages-layout:has(.chat-header) .chat-panel{display:flex}
+ .messages-layout:not(:has(.chat-header)) .messages-sidebar-head h1{font-size:23px}
+ .messages-layout:not(:has(.chat-header)) .messages-sidebar-head .eyebrow{font-size:9px}
+ .messages-layout:not(:has(.chat-header)) .messages-search{height:44px;padding:0 12px}
+ .messages-layout:not(:has(.chat-header)) .messages-search input{font-size:12px}
+ .messages-layout:not(:has(.chat-header)) .messages-search input::placeholder{color:#777}
+ .messages-layout:not(:has(.chat-header)) .conversation-list{overflow:auto;display:grid;align-content:start}
+ .messages-layout:not(:has(.chat-header)) .conversation-item{display:flex;justify-items:initial;gap:12px;padding:12px 8px;text-align:left;border-bottom:1px solid #222}
+ .messages-layout:not(:has(.chat-header)) .conversation-item .message-avatar{width:43px;height:43px}
+ .messages-layout:not(:has(.chat-header)) .conversation-copy{flex:1;min-width:0;text-align:left}
+ .messages-layout:not(:has(.chat-header)) .conversation-copy strong{font-size:12px}
+ .messages-layout:not(:has(.chat-header)) .conversation-copy small{display:block;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .messages-layout:not(:has(.chat-header)) .conversation-time{display:block;color:#888;font-size:9px}
+ .mobile-inbox-back{display:grid;place-items:center;flex:none;width:32px;height:32px;border:1px solid #333;border-radius:9px;background:#111;color:#fff;font-size:18px}
+ .chat-header{gap:9px}
+ .chat-header>a{display:none}
+ .chat-history{padding:15px 12px}
+ .message-bubble{max-width:88%;padding:10px 12px}
+ .message-bubble p{font-size:12px}
+ .message-composer{padding:10px;gap:7px}
+ .message-composer textarea{font-size:12px}
+ .messages-footnote{margin:8px auto}
+}
