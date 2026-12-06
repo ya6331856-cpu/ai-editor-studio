@@ -138,8 +138,6 @@ export default function MessagesPage() {
         .eq("conversation_id", selectedId).eq("user_id", userId);
     }
     void loadMessages();
-    setOtherOnline(false);
-    setOtherTyping(false);
     typingActiveRef.current = false;
     const channel = supabase.channel("dm-" + selectedId, {
       config: { private: true, presence: { key: userId } },
@@ -166,6 +164,8 @@ export default function MessagesPage() {
         () => { if (active) void loadConversations(userId); })
       .subscribe(async status => {
         if (status === "SUBSCRIBED") {
+          setOtherOnline(false);
+          setOtherTyping(false);
           realtimeChannelRef.current = channel;
           await channel.track({ user_id: userId, online_at: new Date().toISOString() });
         }
@@ -175,8 +175,6 @@ export default function MessagesPage() {
       if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
       typingActiveRef.current = false;
       realtimeChannelRef.current = null;
-      setOtherOnline(false);
-      setOtherTyping(false);
       void supabase.removeChannel(channel);
     };
   }, [supabase, selectedId, userId, loadConversations, selected?.person.id]);
