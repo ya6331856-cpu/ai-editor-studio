@@ -26,12 +26,15 @@ export default function CreatorStudioPage(){
   <header className="creator-studio-top"><Link className="brand" href="/"><span className="brand-mark">F</span><span>FutureNet <b>Social</b></span></Link><Link href="/profile">← Your profile</Link></header>
   <section className="creator-studio-heading"><span>FUTURENET FOR CREATORS</span><h1>Creator Studio.</h1><p>Your work, your audience, your progress — in one place.</p></section>
   {notice&&<p className="creator-studio-notice" role="status">{notice}</p>}
+  {!profile&&notice&&<Link className="creator-studio-back" href="/profile">Return to your profile ↗</Link>}
   {profile&&<section className="creator-studio-identity"><div className="creator-studio-avatar" style={profile.avatar_url?{backgroundImage:'url("'+profile.avatar_url+'")'}:undefined}>{profile.avatar_url?null:profile.display_name.slice(0,1).toUpperCase()}</div><div><strong>{profile.display_name}</strong><span>@{profile.username??"member"}</span></div><Link href="/profile/setup">Edit profile ↗</Link></section>}
+  {profile&&<>
   <section className="creator-studio-metrics"><article><span>Published posts</span><strong>{compact(stats[0])}</strong><small>All time</small></article><article><span>Followers</span><strong>{compact(stats[1])}</strong><small>Current audience</small></article><article><span>Following</span><strong>{compact(stats[2])}</strong><small>People you follow</small></article></section>
   <section className="creator-studio-section"><div className="creator-studio-section-head"><div><span>YOUR CONTENT</span><h2>Recent posts</h2></div><Link href="/create">Create a post ↗</Link></div>
    {posts.length===0?<div className="creator-studio-empty"><strong>Your creator journey starts here.</strong><p>Share your first text post and it will appear here.</p><Link href="/create">Create a post ↗</Link></div>:<div className="creator-studio-posts">{posts.map(post=><article key={post.id}><div><span>{new Date(post.created_at).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}</span><p>{post.content}</p></div><div className="creator-studio-post-stats"><span>{post.post_likes?.[0]?.count??0} appreciations</span><span>{post.post_comments?.[0]?.count??0} comments</span></div></article>)}</div>}
   </section>
   <section className="creator-studio-tools"><div><span>NEXT ON FUTURENET</span><h2>More tools are on the way.</h2><p>Media publishing, audience insights, content planning and monetization will arrive after their secure workflows are ready.</p></div><b>IN DEVELOPMENT</b></section>
   <p className="creator-studio-footer">Only live database numbers are shown. Views, reach and earnings are not displayed until those systems exist.</p>
+  </>}
  </main>;
 }
