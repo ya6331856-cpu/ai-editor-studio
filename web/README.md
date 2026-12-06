@@ -70,3 +70,12 @@ The public account launch should wait until FutureNet Terms and Privacy Policy a
 - Comments are stored in `public.post_comments`; users can add and manage only their own comments.
 - Public feed reads include profile names and aggregate like/comment counts.
 - Photo/video uploads, post sharing, moderation tools, and realtime feed updates are not included in this stage.
+
+
+## Public profiles and follow system
+
+- Public profile pages use `/u/[username]`.
+- A profile page displays the member's bio, public posts, follower count, and following count.
+- Signed-in members can follow and unfollow other members; self-follow is blocked.
+- Follow relationships are protected by Supabase Row Level Security.
+- Profile editing remains available at `/profile/setup`.
