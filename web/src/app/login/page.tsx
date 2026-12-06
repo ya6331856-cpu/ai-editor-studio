@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
@@ -8,6 +9,7 @@ import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 type Mode = "signin" | "signup";
 
 export default function LoginPage() {
+  const router = useRouter();
   const [mode, setMode] = useState<Mode>("signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -40,7 +42,7 @@ export default function LoginPage() {
 
         if (authError) throw authError;
         if (data.session) {
-          window.location.assign("/");
+          router.replace("/");
         } else {
           setMessage("Verification link tumhare email par bhej diya gaya hai. Inbox aur spam folder check karo.");
         }
@@ -50,7 +52,7 @@ export default function LoginPage() {
           password,
         });
         if (authError) throw authError;
-        window.location.assign("/");
+        router.replace("/");
       }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Kuch galat ho gaya. Dobara try karo.");
