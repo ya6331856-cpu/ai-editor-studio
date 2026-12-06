@@ -320,7 +320,7 @@ export default function MessagesPage() {
     let revoked = false;
 
     async function verifyMembership() {
-      if (!active || checking || revoked || document.visibilityState === "hidden") return;
+      if (!active || checking || revoked) return;
       checking = true;
       const { data, error } = await supabase.from("conversation_participants")
         .select("user_id").eq("conversation_id", selectedId).eq("user_id", userId).maybeSingle();
