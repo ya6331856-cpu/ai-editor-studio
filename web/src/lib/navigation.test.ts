@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import { formatCount, navigation } from "./navigation";
 
 describe("FutureNet navigation", () => {
-  it("exposes the core destinations without duplicate labels", () => {
-    const labels = navigation.map((item) => item.label);
-    expect(labels).toContain("Home");
-    expect(labels).toContain("Explore");
-    expect(labels).toContain("Messages");
-    expect(new Set(labels).size).toBe(labels.length);
+  it("uses the five approved primary destinations in order", () => {
+    expect(navigation.map((item) => item.label)).toEqual([
+      "Home",
+      "Explore",
+      "Create",
+      "Messages",
+      "Profile",
+    ]);
+    expect(new Set(navigation.map((item) => item.label)).size).toBe(5);
   });
 
   it("formats engagement counts consistently", () => {
