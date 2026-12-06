@@ -24,9 +24,12 @@ export default function HomePage(){
   const {data:{user}}=await supabase.auth.getUser();
   let followedIds:string[]=[];
   if(user){
-   const {data:follows}=await supabase.from("follows").select("following_id").eq("follower_id",user.id);
-   followedIds=(follows??[]).map(row=>row.following_id);
+   const {data:follows,error:followError}=await supabase.from("follows").select("following_id").eq("follower_id",user.id);
+   if(followError)setNotice("Following list refresh nahi ho saki.");
+   else followedIds=(follows??[]).map(row=>row.following_id);
   }
+  setUserId(user?.id??"");
+  setFollowingIds(followedIds);
   const baseQuery=supabase.from("posts").select("id,user_id,content,created_at,profiles!posts_user_id_fkey(display_name,username,avatar_url),post_likes(count),post_comments(count)").order("created_at",{ascending:false}).limit(40);
   const followedQuery=user&&[...followedIds,user.id].length
    ?supabase.from("posts").select("id,user_id,content,created_at,profiles!posts_user_id_fkey(display_name,username,avatar_url),post_likes(count),post_comments(count)").in("user_id",[...new Set([...followedIds,user.id])]).order("created_at",{ascending:false}).limit(40)
