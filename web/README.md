@@ -29,13 +29,16 @@ npm run build
 
 - Responsive desktop sidebar and mobile bottom navigation
 - Five primary destinations: Home, Explore, Create, Messages, Profile
+- Supabase Auth foundation with email/password signup, six-digit OTP verification UI, sign-in, and password recovery
+- Secure `profiles` table with auto-created profile rows, public profile reads, and owner-only updates protected by RLS
+- New-user profile setup screen for display name, unique username, and short bio
 - Demo feed, local-only text composer, and appreciation toggle
 - Preview search for sample discovery topics
 - Entry points for the planned AI assistant and Creator Studio
 
 ## Not connected yet
 
-Real user accounts, database persistence, photo/video uploads, private messaging, notifications, AI execution, creator earnings, and payments are not implemented yet. Sample content and interactions stay in the browser preview and do not publish to a real social network.
+Real social posts and feed persistence, photo/video uploads, private messaging, notifications, AI execution, creator earnings, and payments are not implemented yet. The profile schema is live in the FutureNet Supabase project; profile onboarding is implemented in this branch and still needs an end-to-end signup test. Sample content and interactions stay in the browser preview and do not publish to a real social network.
 
 ## Product and safety principles
 
@@ -47,12 +50,12 @@ Real user accounts, database persistence, photo/video uploads, private messaging
 
 ## Account setup (requires a FutureNet Supabase project)
 
-The email/password signup, email confirmation callback, sign-in, session refresh, and password recovery routes are prepared. They remain inactive until a dedicated FutureNet Supabase project is connected.
+The email/password signup, six-digit OTP verification UI, sign-in, session refresh, and password recovery routes are prepared for the dedicated FutureNet Supabase project. OTP email delivery depends on the project email template/SMTP configuration and has not been end-to-end verified.
 
 1. Create a Supabase project for FutureNet Social.
 2. In the project settings, add the Project URL and Publishable key to `web/.env.local` using the names in `.env.example`.
 3. In Supabase Auth URL Configuration, set the Site URL to your deployed web origin and add `<origin>/auth/callback` to the redirect allow list.
-4. Keep email confirmation enabled. Use the Supabase email confirmation link; never share passwords, OTPs, or secret keys in chat or source control.
+4. Keep email confirmation enabled. The current signup UI expects a six-digit signup OTP; configure and test the confirmation email delivery before inviting users. Never share passwords, OTPs, or secret keys in chat or source control.
 
 Only the Supabase publishable key belongs in the `NEXT_PUBLIC_` variable. Never place a service-role or secret key in frontend code or a `NEXT_PUBLIC_` variable.
 
