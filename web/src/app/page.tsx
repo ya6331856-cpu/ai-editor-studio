@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatCount, navigation } from "@/lib/navigation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
@@ -13,6 +13,7 @@ const ago=(date:string)=>{const s=Math.max(0,Math.floor((Date.now()-new Date(dat
 
 export default function HomePage(){
  const [posts,setPosts]=useState<Post[]>([]),[draft,setDraft]=useState("");
+ const feedRefreshTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const [userId,setUserId]=useState(""),[profile,setProfile]=useState<Profile|null>(null),[likes,setLikes]=useState<string[]>([]),[unreadNotifications,setUnreadNotifications]=useState(0);
  const [comments,setComments]=useState<Record<string,Comment[]>>({}),[commentText,setCommentText]=useState<Record<string,string>>({});
  const [openComments,setOpenComments]=useState<string[]>([]),[search,setSearch]=useState(""),[notice,setNotice]=useState("");
@@ -59,12 +60,19 @@ export default function HomePage(){
 
  useEffect(()=>{
   if(!supabase)return;
+  const scheduleFeedRefresh=()=>{
+   if(feedRefreshTimer.current)clearTimeout(feedRefreshTimer.current);
+   feedRefreshTimer.current=setTimeout(()=>{void loadFeed();},250);
+  };
   const channel=supabase.channel("feed-live")
-   .on("postgres_changes",{event:"*",schema:"public",table:"posts"},()=>{void loadFeed();})
-   .on("postgres_changes",{event:"*",schema:"public",table:"post_likes"},()=>{void loadFeed();})
-   .on("postgres_changes",{event:"*",schema:"public",table:"post_comments"},()=>{void loadFeed();})
+   .on("postgres_changes",{event:"*",schema:"public",table:"posts"},scheduleFeedRefresh)
+   .on("postgres_changes",{event:"*",schema:"public",table:"post_likes"},scheduleFeedRefresh)
+   .on("postgres_changes",{event:"*",schema:"public",table:"post_comments"},scheduleFeedRefresh)
    .subscribe();
-  return()=>{void supabase.removeChannel(channel);};
+  return()=>{
+   if(feedRefreshTimer.current)clearTimeout(feedRefreshTimer.current);
+   void supabase.removeChannel(channel);
+  };
  },[supabase,loadFeed]);
 
  useEffect(()=>{
