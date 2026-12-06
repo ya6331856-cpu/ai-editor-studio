@@ -19,23 +19,28 @@ export default function CreatorStudioPage(){
    if(!active.current)return;if(authError)throw authError;
    if(!user){router.replace("/login");return;}
    const since=new Date(Date.now()-28*24*60*60*1000).toISOString();
-   const [p,recent,followers,following,appreciations,comments,newFollowers]=await Promise.all([
+   const [p,recent,followers,following,appreciations,comments]=await Promise.all([
     db.from("profiles").select("username,display_name,avatar_url").eq("id",user.id).maybeSingle(),
     db.from("posts").select("id,content,created_at,post_likes(count),post_comments(count)",{count:"exact"}).eq("user_id",user.id).order("created_at",{ascending:false}).limit(5),
     db.from("follows").select("follower_id",{count:"exact",head:true}).eq("following_id",user.id),
     db.from("follows").select("following_id",{count:"exact",head:true}).eq("follower_id",user.id),
     db.from("post_likes").select("post_id,posts!inner(user_id)",{count:"exact",head:true}).eq("posts.user_id",user.id),
-    db.from("post_comments").select("post_id,posts!inner(user_id)",{count:"exact",head:true}).eq("posts.user_id",user.id),
-    db.from("follows").select("created_at").eq("following_id",user.id).gte("created_at",since).order("created_at",{ascending:true}).limit(500)
+    db.from("post_comments").select("post_id,posts!inner(user_id)",{count:"exact",head:true}).eq("posts.user_id",user.id)
    ]);
+   const now=Date.now();
+   const weekQueries=await Promise.all([0,1,2,3].map(index=>{
+    const start=new Date(now-(4-index)*7*24*60*60*1000).toISOString();
+    const end=new Date(now-(3-index)*7*24*60*60*1000).toISOString();
+    return db.from("follows").select("follower_id",{count:"exact",head:true}).eq("following_id",user.id).gte("created_at",start).lt("created_at",end);
+   }));
    if(!active.current)return;
    if(p.error){setNotice("Profile details load nahi ho paaye. Refresh karke dobara try karo.");return;}
    if(!p.data){router.replace("/profile/setup");return;}
    setProfile(p.data as Profile);setPostsError(Boolean(recent.error));setPosts((recent.data??[]) as unknown as Post[]);
    setStats([recent.error?"—":recent.count??0,followers.error?"—":followers.count??0,following.error?"—":following.count??0,appreciations.error?"—":appreciations.count??0,comments.error?"—":comments.count??0]);
-   const weekly=[0,0,0,0];for(const item of newFollowers.data??[]){const age=Date.now()-new Date(item.created_at).getTime();const index=3-Math.min(3,Math.floor(age/(7*24*60*60*1000)));weekly[index]++;}
+   const weekly=weekQueries.map(result=>result.error?-1:result.count??0);
    setAudienceHistory(weekly);
-   setNotice(recent.error||followers.error||following.error||appreciations.error||comments.error||newFollowers.error?"Kuch creator statistics abhi load nahi ho paaye.":"");
+   setNotice(recent.error||followers.error||following.error||appreciations.error||comments.error||weekQueries.some(result=>result.error)?"Kuch creator statistics abhi load nahi ho paaye.":"");
   }catch{if(active.current)setNotice("Network issue ki wajah se Creator Studio refresh nahi ho saka.");}
   finally{inFlight.current=false;if(active.current){setLoading(false);setRefreshing(false);}}
  },[router]);
