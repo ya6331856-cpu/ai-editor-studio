@@ -1,0 +1,37 @@
+"use client";
+import Link from "next/link";
+import {useEffect,useState} from "react";
+import {useRouter} from "next/navigation";
+import {createClient,isSupabaseConfigured} from "@/lib/supabase/client";
+type Profile={username:string|null;display_name:string;avatar_url:string|null};
+type Post={id:string;content:string;created_at:string;post_likes:{count:number}[];post_comments:{count:number}[]};
+const compact=(n:number)=>n>=1e6?(n/1e6).toFixed(1)+"M":n>=1e3?(n/1e3).toFixed(1)+"K":String(n);
+export default function CreatorStudioPage(){
+ const router=useRouter();const [profile,setProfile]=useState<Profile|null>(null);const [posts,setPosts]=useState<Post[]>([]);
+ const [stats,setStats]=useState([0,0,0]);const [loading,setLoading]=useState(true);const [notice,setNotice]=useState("");
+ useEffect(()=>{let active=true;async function load(){
+  if(!isSupabaseConfigured()){setNotice("Account service abhi connected nahi hai.");setLoading(false);return;}
+  const db=createClient();const {data:{user}}=await db.auth.getUser();if(!user){router.replace("/login");return;}
+  const [p,recent,followers,following]=await Promise.all([
+   db.from("profiles").select("username,display_name,avatar_url").eq("id",user.id).maybeSingle(),
+   db.from("posts").select("id,content,created_at,post_likes(count),post_comments(count)",{count:"exact"}).eq("user_id",user.id).order("created_at",{ascending:false}).limit(5),
+   db.from("follows").select("follower_id",{count:"exact",head:true}).eq("following_id",user.id),
+   db.from("follows").select("following_id",{count:"exact",head:true}).eq("follower_id",user.id)
+  ]);
+  if(!active)return;if(!p.data){router.replace("/profile/setup");return;}
+  setProfile(p.data as Profile);setPosts((recent.data??[]) as unknown as Post[]);setStats([recent.count??0,followers.count??0,following.count??0]);setLoading(false);
+ }void load();return()=>{active=false};},[router]);
+ if(loading)return <main className="creator-studio-page"><p className="creator-studio-loading">Preparing your studio…</p></main>;
+ return <main className="creator-studio-page">
+  <header className="creator-studio-top"><Link className="brand" href="/"><span className="brand-mark">F</span><span>FutureNet <b>Social</b></span></Link><Link href="/profile">← Your profile</Link></header>
+  <section className="creator-studio-heading"><span>FUTURENET FOR CREATORS</span><h1>Creator Studio.</h1><p>Your work, your audience, your progress — in one place.</p></section>
+  {notice&&<p className="creator-studio-notice" role="status">{notice}</p>}
+  {profile&&<section className="creator-studio-identity"><div className="creator-studio-avatar" style={profile.avatar_url?{backgroundImage:'url("'+profile.avatar_url+'")'}:undefined}>{profile.avatar_url?null:profile.display_name.slice(0,1).toUpperCase()}</div><div><strong>{profile.display_name}</strong><span>@{profile.username??"member"}</span></div><Link href="/profile/setup">Edit profile ↗</Link></section>}
+  <section className="creator-studio-metrics"><article><span>Published posts</span><strong>{compact(stats[0])}</strong><small>All time</small></article><article><span>Followers</span><strong>{compact(stats[1])}</strong><small>Current audience</small></article><article><span>Following</span><strong>{compact(stats[2])}</strong><small>People you follow</small></article></section>
+  <section className="creator-studio-section"><div className="creator-studio-section-head"><div><span>YOUR CONTENT</span><h2>Recent posts</h2></div><Link href="/">Create a post ↗</Link></div>
+   {posts.length===0?<div className="creator-studio-empty"><strong>Your creator journey starts here.</strong><p>Share your first text post and it will appear here.</p><Link href="/">Go to feed ↗</Link></div>:<div className="creator-studio-posts">{posts.map(post=><article key={post.id}><div><span>{new Date(post.created_at).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}</span><p>{post.content}</p></div><div className="creator-studio-post-stats"><span>{post.post_likes?.[0]?.count??0} appreciations</span><span>{post.post_comments?.[0]?.count??0} comments</span></div></article>)}</div>}
+  </section>
+  <section className="creator-studio-tools"><div><span>NEXT ON FUTURENET</span><h2>More tools are on the way.</h2><p>Media publishing, audience insights, content planning and monetization will arrive after their secure workflows are ready.</p></div><b>IN DEVELOPMENT</b></section>
+  <p className="creator-studio-footer">Only live database numbers are shown. Views, reach and earnings are not displayed until those systems exist.</p>
+ </main>;
+}
