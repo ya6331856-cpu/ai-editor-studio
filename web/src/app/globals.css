@@ -888,3 +888,58 @@ a,button,input,textarea{-webkit-tap-highlight-color:transparent}
  .app-shell .mobile-nav{padding-bottom:env(safe-area-inset-bottom)}
 }
 @media(max-width:380px){.home-welcome-art{right:-75px;opacity:.35}.home-welcome-copy{max-width:260px}.app-shell .preview-pill{display:none}}
+
+
+/* Feed and post card refinement */
+.app-shell .feed-heading{margin:30px 2px 14px;align-items:center}
+.app-shell .feed-heading h2{font-size:17px;letter-spacing:-.45px}
+.app-shell .feed-heading .text-button{font-size:10px;padding:7px 10px;border:1px solid #303030;border-radius:8px;background:#0b0b0b}
+.app-shell .feed-filter{margin:0 0 16px;gap:8px}
+.app-shell .feed-filter button{min-width:78px;padding:8px 14px;font-size:10px;letter-spacing:.1px;transition:background .18s,border-color .18s,color .18s}
+.app-shell .feed-list{display:grid;gap:13px}
+.app-shell .post{position:relative;padding:19px 20px 10px;border:1px solid #292929;border-radius:16px;transition:border-color .2s,transform .2s,background .2s}
+.app-shell .post:hover{border-color:#414141;background:#0c0c0c;transform:translateY(-1px)}
+.app-shell .post-header{gap:12px;min-height:38px}
+.app-shell .post-header .avatar{width:38px;height:38px;border:1px solid #3a3a3a;border-radius:13px;background-size:cover;background-position:center;font-size:11px;font-weight:800}
+.app-shell .post-author{display:grid;gap:3px;min-width:0}
+.app-shell .post-author strong{font-size:12px;letter-spacing:-.1px}
+.app-shell .post-author strong a{color:#f4f4f4;text-decoration:none}
+.app-shell .post-author strong a:hover{text-decoration:underline;text-underline-offset:3px}
+.app-shell .post-author span{font-size:9px;color:#858585}
+.app-shell .more-button{width:30px;height:30px;border:1px solid transparent;border-radius:9px;background:transparent;color:#888;font-size:19px;line-height:1;transition:background .18s,color .18s}
+.app-shell .more-button:hover{background:#1a1a1a;color:#fff}
+.app-shell .post-copy{font-size:13px;line-height:1.85;letter-spacing:.02px;color:#e7e7e7;overflow-wrap:anywhere;margin:17px 0 16px}
+.app-shell .post-stats{padding:11px 0 12px;font-size:9px;color:#929292;border-top:1px solid #202020;border-bottom:1px solid #292929}
+.app-shell .post-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:10px 0 2px}
+.app-shell .post-action{display:flex;align-items:center;justify-content:center;gap:7px;min-height:35px;border:1px solid transparent;border-radius:9px;background:transparent;color:#aaa;font-size:10px;font-weight:650;transition:background .18s,border-color .18s,color .18s}
+.app-shell .post-action span{font-size:15px;line-height:1}
+.app-shell .post-action:hover{background:#171717;border-color:#303030;color:#fff}
+.app-shell .post-action.selected{background:#171717;border-color:#414141;color:#fff}
+.app-shell .post-action.selected span{color:#fff}
+.app-shell .empty-feed{padding:42px 22px;border-style:dashed;border-color:#3a3a3a}
+.app-shell .empty-feed-icon{width:48px;height:48px;border:1px solid #393939;border-radius:15px;font-size:22px}
+.app-shell .empty-feed h2{font-size:17px;letter-spacing:-.4px}
+.app-shell .empty-feed p{font-size:11px;max-width:330px}
+.app-shell .comments-panel{margin-top:13px;padding:13px 0 3px;border-color:#292929;gap:12px}
+.app-shell .comment-row{font-size:10px;gap:9px}
+.app-shell .comment-row strong{color:#f1f1f1}
+.app-shell .comment-row span{color:#aaa}
+.app-shell .comment-compose{padding-top:4px}
+.app-shell .comment-compose input{height:40px;border-radius:10px;font-size:11px}
+.app-shell .comment-compose input:focus{border-color:#777;box-shadow:0 0 0 3px rgba(255,255,255,.04)}
+.app-shell .comment-compose button{min-width:58px;border-radius:10px;font-size:10px}
+.app-shell .demo-caption{margin:17px 0 0;text-align:center;font-size:9px;letter-spacing:.15px}
+.app-shell .notification-target{border-color:#777;box-shadow:0 0 0 3px rgba(255,255,255,.06)}
+@media(max-width:700px){
+ .app-shell .feed-heading{margin:25px 1px 12px}
+ .app-shell .feed-list{gap:10px}
+ .app-shell .post{padding:16px 14px 9px;border-radius:14px}
+ .app-shell .post-header .avatar{width:35px;height:35px;border-radius:12px}
+ .app-shell .post-copy{font-size:12px;line-height:1.75;margin:14px 0}
+ .app-shell .post-actions{gap:4px}
+ .app-shell .post-action{min-height:36px;gap:5px;font-size:9px}
+ .app-shell .post-action span{font-size:14px}
+ .app-shell .post-stats{font-size:9px}
+ .app-shell .empty-feed{padding:34px 16px}
+}
+@media(hover:none){.app-shell .post:hover{transform:none;background:#090909;border-color:#292929}}
