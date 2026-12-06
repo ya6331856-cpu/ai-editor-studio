@@ -8,7 +8,7 @@ type Profile={display_name:string;username:string|null;avatar_url:string|null};
 type Post={id:string;user_id:string;content:string;created_at:string;profiles:Profile|null;post_likes:{count:number}[];post_comments:{count:number}[]};
 type Comment={id:string;content:string;created_at:string;profiles:Profile|null};
 const trends=[{name:"BuildInPublic",posts:"New ideas"},{name:"CreatorTips",posts:"Creator community"},{name:"DesignEveryday",posts:"Design inspiration"}];
-const initials=(name:string)=>name.trim().split(/\\s+/).slice(0,2).map(x=>x[0]?.toUpperCase()??"").join("")||"FN";
+const initials=(name:string)=>name.trim().split(/\s+/).slice(0,2).map(x=>x[0]?.toUpperCase()??"").join("")||"FN";
 const ago=(date:string)=>{const s=Math.max(0,Math.floor((Date.now()-new Date(date).getTime())/1000));return s<60?"just now":s<3600?`${Math.floor(s/60)}m ago`:s<86400?`${Math.floor(s/3600)}h ago`:`${Math.floor(s/86400)}d ago`;};
 
 export default function HomePage(){
