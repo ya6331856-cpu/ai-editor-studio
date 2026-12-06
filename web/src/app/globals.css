@@ -658,3 +658,6 @@ a,button,input,textarea{-webkit-tap-highlight-color:transparent}
 .chat-attachment-file{display:inline-flex;padding:12px 14px;border:1px solid #444;border-radius:10px;color:#fff;text-decoration:none;background:#151515}
 .message-composer{gap:8px}
 @media(max-width:640px){.chat-header>button:not(.mobile-inbox-back){padding:7px 8px;font-size:11px}.message-composer{flex-wrap:wrap}.message-composer textarea{flex:1 1 100%}.chat-attachment-image{max-width:75vw}}
+
+.notifications-heading-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}.notifications-heading-actions .notifications-refresh{margin-top:0}
+@media(max-width:600px){.notifications-heading-actions{align-items:flex-end;flex-direction:column;gap:7px}.notifications-heading-actions .notifications-refresh{margin-top:0}}
