@@ -16,7 +16,7 @@ export default function ResetPasswordPage() {
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("recovery") === "1") {
-      setRecovery(true);
+      queueMicrotask(() => setRecovery(true));
     }
     if (!isSupabaseConfigured()) return;
     const supabase = createClient();
