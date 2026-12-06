@@ -6,9 +6,9 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
 type Person = { id: string; username: string | null; display_name: string; avatar_url: string | null };
-type ParticipantRow = { conversation_id: string; user_id: string; last_read_at: string | null; profiles: Person | null };
-type Message = { id: string; conversation_id: string; sender_id: string; body: string; created_at: string; edited_at: string | null; message_type: "text" | "voice"; media_path: string | null; media_mime_type: string | null; duration_ms: number | null };
-type Conversation = { id: string; updated_at: string; person: Person; lastMessage: Message | null; otherReadAt: string | null };
+type ParticipantRow = { conversation_id: string; user_id: string; last_read_at: string | null; role: "admin" | "member"; profiles: Person | null };
+type Message = { id: string; conversation_id: string; sender_id: string; body: string; created_at: string; edited_at: string | null; message_type: "text" | "voice" | "image" | "file"; media_path: string | null; media_mime_type: string | null; duration_ms: number | null };
+type Conversation = { id: string; updated_at: string; kind: "direct" | "group"; person: Person; memberCount: number; isAdmin: boolean; lastMessage: Message | null; otherReadAt: string | null };
 const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? "").join("") || "FN";
 const time = (value: string) => new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit" }).format(new Date(value));
 
@@ -29,6 +29,13 @@ export default function MessagesPage() {
   const [recording, setRecording] = useState(false);
   const [uploadingVoice, setUploadingVoice] = useState(false);
   const [audioUrls, setAudioUrls] = useState<Record<string, string>>({});
+  const [attachmentUrls, setAttachmentUrls] = useState<Record<string, string>>({});
+  const [creatingGroup, setCreatingGroup] = useState(false);
+  const [groupName, setGroupName] = useState("");
+  const [groupMembers, setGroupMembers] = useState<Person[]>([]);
+  const [blocked, setBlocked] = useState(false);
+  const [uploadingAttachment, setUploadingAttachment] = useState(false);
+  const attachmentInputRef = useRef<HTMLInputElement | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
@@ -89,9 +96,9 @@ export default function MessagesPage() {
       { data: participantRows, error: participantError },
       { data: messageRows, error: messageError },
     ] = await Promise.all([
-      supabase.from("conversations").select("id,updated_at").in("id", ids),
+      supabase.from("conversations").select("id,updated_at,kind,name").in("id", ids),
       supabase.from("conversation_participants")
-        .select("conversation_id,user_id,last_read_at,profiles!conversation_participants_user_id_fkey(id,username,display_name,avatar_url)")
+        .select("conversation_id,user_id,last_read_at,role,profiles!conversation_participants_user_id_fkey(id,username,display_name,avatar_url)")
         .in("conversation_id", ids),
       supabase.from("messages").select("id,conversation_id,sender_id,body,created_at,edited_at,message_type,media_path,media_mime_type,duration_ms")
         .in("conversation_id", ids).order("created_at", { ascending: false }).limit(250)
@@ -104,12 +111,22 @@ export default function MessagesPage() {
     const latest = new Map<string, Message>();
     for (const message of (messageRows ?? []) as Message[]) if (!latest.has(message.conversation_id)) latest.set(message.conversation_id, message);
     const built: Conversation[] = [];
-    for (const row of (participantRows ?? []) as unknown as ParticipantRow[]) {
-      if (row.user_id === uid || !row.profiles) continue;
-      const conversation = (conversationRows ?? []).find(item => item.id === row.conversation_id);
-      if (!conversation) continue;
-      built.push({ id: row.conversation_id, updated_at: conversation.updated_at, person: row.profiles,
-        lastMessage: latest.get(row.conversation_id) ?? null, otherReadAt: row.last_read_at });
+    for (const conversation of conversationRows ?? []) {
+      const members = ((participantRows ?? []) as unknown as ParticipantRow[]).filter(row => row.conversation_id === conversation.id);
+      const ownMember = members.find(row => row.user_id === uid);
+      if (!ownMember) continue;
+      if (conversation.kind === "group") {
+        const names = members.filter(row => row.user_id !== uid).map(row => row.profiles?.display_name).filter(Boolean);
+        built.push({ id: conversation.id, updated_at: conversation.updated_at, kind: "group",
+          person: { id: "", username: null, display_name: conversation.name || names.join(", ") || "Group chat", avatar_url: null },
+          memberCount: members.length, isAdmin: ownMember.role === "admin", lastMessage: latest.get(conversation.id) ?? null,
+          otherReadAt: null });
+      } else {
+        const other = members.find(row => row.user_id !== uid && row.profiles);
+        if (!other?.profiles) continue;
+        built.push({ id: conversation.id, updated_at: conversation.updated_at, kind: "direct", person: other.profiles,
+          memberCount: 2, isAdmin: false, lastMessage: latest.get(conversation.id) ?? null, otherReadAt: other.last_read_at });
+      }
     }
     built.sort((a, b) => new Date(b.lastMessage?.created_at ?? b.updated_at).getTime() - new Date(a.lastMessage?.created_at ?? a.updated_at).getTime());
     setConversations(built);
@@ -150,7 +167,7 @@ export default function MessagesPage() {
     }
     void loadMessages();
     typingActiveRef.current = false;
-    const channel = supabase.channel("dm-" + selectedId, {
+    const channel = supabase.channel("dm:" + selectedId, {
       config: { private: true, presence: { key: userId } },
     })
       .on("presence", { event: "sync" }, () => {
@@ -216,6 +233,10 @@ export default function MessagesPage() {
   }, [supabase, userId, search]);
 
   async function startConversation(person: Person) {
+    if (creatingGroup) {
+      setGroupMembers(current => current.some(item => item.id === person.id) ? current.filter(item => item.id !== person.id) : [...current, person]);
+      return;
+    }
     if (!supabase || !userId) { setNotice("Sign in karke private chat shuru karo."); return; }
     setNotice("");
     const directKey = [userId, person.id].sort().join(":");
@@ -245,7 +266,74 @@ export default function MessagesPage() {
     }
     await loadConversations(userId);
     setSelectedId(conversationId);
-    setSearch(""); setResults([]);
+    setSearch(""); setResults([]); setCreatingGroup(false); setGroupMembers([]);
+  }
+
+  async function createGroupConversation() {
+    if (!supabase || !userId || !groupName.trim() || groupMembers.length < 1) {
+      setNotice("Group name aur kam se kam ek member select karo."); return;
+    }
+    setNotice(""); setSending(true);
+    const { data: group, error } = await supabase.from("conversations")
+      .insert({ kind: "group", direct_key: "group:" + crypto.randomUUID(), name: groupName.trim().slice(0, 60), created_by: userId })
+      .select("id").single();
+    if (error || !group) { setNotice("Group create nahi hua. Dobara try karo."); setSending(false); return; }
+    const participants = [{ conversation_id: group.id, user_id: userId, role: "admin" },
+      ...groupMembers.map(person => ({ conversation_id: group.id, user_id: person.id, role: "member" }))];
+    const { error: memberError } = await supabase.from("conversation_participants").insert(participants);
+    if (memberError) {
+      await supabase.from("conversations").delete().eq("id", group.id);
+      setNotice("Group members add nahi ho sake. Group create cancel kar diya."); setSending(false); return;
+    }
+    setGroupName(""); setGroupMembers([]); setCreatingGroup(false); setSearch(""); setResults([]);
+    await loadConversations(userId); setSelectedId(group.id); setSending(false);
+  }
+
+  async function refreshBlockState(personId: string) {
+    if (!supabase || !userId || !personId) { setBlocked(false); return; }
+    const { data } = await supabase.from("user_blocks").select("blocked_id").eq("blocker_id", userId).eq("blocked_id", personId).maybeSingle();
+    setBlocked(Boolean(data));
+  }
+
+  useEffect(() => { if (selected?.kind === "direct" && selected.person.id) void refreshBlockState(selected.person.id); else setBlocked(false); }, [selectedId, selected?.kind, selected?.person.id]);
+
+  async function toggleBlock() {
+    if (!supabase || !selected?.person.id) return;
+    if (blocked) {
+      const { error } = await supabase.from("user_blocks").delete().eq("blocker_id", userId).eq("blocked_id", selected.person.id);
+      if (error) setNotice("Block remove nahi ho saka."); else setBlocked(false);
+    } else {
+      const { error } = await supabase.from("user_blocks").insert({ blocker_id: userId, blocked_id: selected.person.id });
+      if (error) setNotice("Member block nahi ho saka."); else setBlocked(true);
+    }
+  }
+
+  async function reportSelected() {
+    if (!supabase || !selected) return;
+    const details = window.prompt("Report ka reason/details likho (max 2000 characters):");
+    if (details === null) return;
+    const { error } = await supabase.from("user_reports").insert({ reporter_id: userId,
+      target_user_id: selected.kind === "direct" ? selected.person.id : null,
+      conversation_id: selected.id, reason: "other", details: details.slice(0, 2000) });
+    setNotice(error ? "Report submit nahi hui. Dobara try karo." : "Report submit ho gayi. Thank you.");
+  }
+
+  async function uploadAttachment(file: File) {
+    if (!supabase || !userId || !selectedId) return;
+    const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf", "text/plain"];
+    if (!allowed.includes(file.type)) { setNotice("Sirf JPG, PNG, WEBP, GIF, PDF ya TXT files allowed hain."); return; }
+    if (file.size > 15 * 1024 * 1024) { setNotice("Attachment 15 MB se chhoti honi chahiye."); return; }
+    setUploadingAttachment(true); setNotice("");
+    const extension = file.name.split(".").pop()?.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8) || "bin";
+    const path = selectedId + "/" + userId + "/" + crypto.randomUUID() + "." + extension;
+    const { error: uploadError } = await supabase.storage.from("chat-attachments").upload(path, file, { contentType: file.type, upsert: false });
+    if (uploadError) { setNotice("Attachment upload nahi hui."); setUploadingAttachment(false); return; }
+    const messageType = file.type.startsWith("image/") ? "image" : "file";
+    const { data, error } = await supabase.from("messages").insert({ conversation_id: selectedId, sender_id: userId, body: "", message_type: messageType, media_path: path, media_mime_type: file.type })
+      .select("id,conversation_id,sender_id,body,created_at,edited_at,message_type,media_path,media_mime_type,duration_ms").single();
+    if (error) { await supabase.storage.from("chat-attachments").remove([path]); setNotice("Attachment message save nahi hua."); }
+    else { setMessages(current => current.some(item => item.id === data.id) ? current : [...current, data as Message]); await loadConversations(userId); }
+    setUploadingAttachment(false);
   }
 
   async function uploadVoiceNote(blob: Blob, mimeType: string, durationMs: number) {
@@ -262,6 +350,18 @@ export default function MessagesPage() {
     else { setMessages(current => current.some(item => item.id === data.id) ? current : [...current, data as Message]); await loadConversations(userId); }
     setUploadingVoice(false);
   }
+
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+    const attachmentMessages = messages.filter(message => message.conversation_id === selectedId && (message.message_type === "image" || message.message_type === "file") && message.media_path);
+    if (!attachmentMessages.length) { setAttachmentUrls({}); return; }
+    void Promise.all(attachmentMessages.map(async message => {
+      const { data } = await supabase.storage.from("chat-attachments").createSignedUrl(message.media_path!, 3600);
+      return data?.signedUrl ? [message.id, data.signedUrl] as const : null;
+    })).then(items => { if (active) setAttachmentUrls(Object.fromEntries(items.filter((item): item is readonly [string, string] => item !== null))); });
+    return () => { active = false; };
+  }, [supabase, messages, selectedId]);
 
   async function startVoiceRecording() {
     if (!supabase || !userId || !selectedId || recording || uploadingVoice) return;
@@ -313,7 +413,7 @@ export default function MessagesPage() {
     setSending(false);
   }
 
-  if (!userId && !loading) return <main className="messages-page"><header className="messages-top"><Link className="brand" href="/"><span className="brand-mark">F</span><span>FutureNet <b>Social</b></span></Link><Link className="header-auth-link" href="/login">Sign in</Link></header><section className="messages-empty"><div className="messages-empty-icon">✉</div><h1>Your private space.</h1><p>Private one-to-one conversations FutureNet par yahan milengi.</p><Link className="primary-button" href="/login">Sign in to continue ↗</Link></section></main>;
+  if (!userId && !loading) return <main className="messages-page"><header className="messages-top"><Link className="brand" href="/"><span className="brand-mark">F</span><span>FutureNet <b>Social</b></span></Link><Link className="header-auth-link" href="/login">Sign in</Link></header><section className="messages-empty"><div className="messages-empty-icon">✉</div><h1>Your private space.</h1><p>Private one-to-one aur group conversations FutureNet par yahan milengi.</p><Link className="primary-button" href="/login">Sign in to continue ↗</Link></section></main>;
 
   return <main className="messages-page">
     <header className="messages-top"><Link className="brand" href="/"><span className="brand-mark">F</span><span>FutureNet <b>Social</b></span></Link><span className="messages-label">PRIVATE MESSAGES</span><Link className="header-auth-link" href="/">Home feed</Link></header>
@@ -321,15 +421,15 @@ export default function MessagesPage() {
     <section className="messages-layout">
       <aside className="messages-sidebar">
         <div className="messages-sidebar-head"><div><span className="eyebrow">YOUR INBOX</span><h1>Messages</h1></div><span className="messages-count">{conversations.length}</span></div>
-        <label className="messages-search"><span>⌕</span><input value={search} onChange={event => { setResults([]); setSearch(event.target.value); }} placeholder="Find someone by name or @username" aria-label="Find a person"/></label>
+        <div className="messages-group-tools"><button type="button" onClick={() => { setCreatingGroup(value => !value); setGroupMembers([]); setGroupName(""); setResults([]); }}>{creatingGroup ? "Cancel group" : "＋ New group"}</button></div>{creatingGroup && <div className="group-create-panel"><input value={groupName} onChange={event => setGroupName(event.target.value.slice(0,60))} placeholder="Group name" aria-label="Group name"/><small>{groupMembers.length} members selected · Search and tap people to add</small><button type="button" disabled={sending || !groupName.trim() || groupMembers.length < 1} onClick={() => void createGroupConversation()}>Create group</button></div>}<label className="messages-search"><span>⌕</span><input value={search} onChange={event => { setResults([]); setSearch(event.target.value); }} placeholder={creatingGroup ? "Search members to add" : "Find someone by name or @username"} aria-label="Find a person"/></label>
         {results.length > 0 && <div className="message-search-results">{results.map(person => <button key={person.id} disabled={recording || uploadingVoice} onClick={() => void startConversation(person)}><span className="message-avatar" style={person.avatar_url ? { backgroundImage: `url("${person.avatar_url}")` } : undefined}>{person.avatar_url ? null : initials(person.display_name)}</span><span><strong>{person.display_name}</strong><small>@{person.username ?? "member"}</small></span><b>＋</b></button>)}</div>}
-        <div className="conversation-list">{loading ? <p className="messages-muted">Loading inbox…</p> : conversations.length === 0 ? <p className="messages-muted">Abhi koi chat nahi hai. Search karke kisi member ko message bhejo.</p> : conversations.map(item => <button key={item.id} disabled={recording || uploadingVoice} className={selectedId === item.id ? "conversation-item active" : "conversation-item"} onClick={() => setSelectedId(item.id)}><span className="message-avatar" style={item.person.avatar_url ? { backgroundImage: `url("${item.person.avatar_url}")` } : undefined}>{item.person.avatar_url ? null : initials(item.person.display_name)}</span><span className="conversation-copy"><strong>{item.person.display_name}</strong><small>{item.lastMessage ? (item.lastMessage.message_type === "voice" ? "🎤 Voice note" : item.lastMessage.body) : "Start your conversation"}</small></span><span className="conversation-time">{item.lastMessage ? time(item.lastMessage.created_at) : ""}</span></button>)}</div>
+        <div className="conversation-list">{loading ? <p className="messages-muted">Loading inbox…</p> : conversations.length === 0 ? <p className="messages-muted">Abhi koi chat nahi hai. Search karke kisi member ko message bhejo.</p> : conversations.map(item => <button key={item.id} disabled={recording || uploadingVoice} className={selectedId === item.id ? "conversation-item active" : "conversation-item"} onClick={() => setSelectedId(item.id)}><span className="message-avatar" style={item.person.avatar_url ? { backgroundImage: `url("${item.person.avatar_url}")` } : undefined}>{item.person.avatar_url ? null : initials(item.person.display_name)}</span><span className="conversation-copy"><strong>{item.kind === "group" ? "◉ " : ""}{item.person.display_name}</strong><small>{item.lastMessage ? (item.lastMessage.message_type === "voice" ? "🎤 Voice note" : item.lastMessage.message_type === "image" ? "▧ Photo" : item.lastMessage.message_type === "file" ? "▤ Attachment" : item.lastMessage.body) : item.kind === "group" ? item.memberCount + " members" : "Start your conversation"}</small></span><span className="conversation-time">{item.lastMessage ? time(item.lastMessage.created_at) : ""}</span></button>)}</div>
         <Link className="messages-back-link" href="/">← Back to feed</Link>
       </aside>
       <section className="chat-panel">
-        {selected ? <><header className="chat-header"><button type="button" className="mobile-inbox-back" onClick={() => setSelectedId("")} aria-label="Back to inbox">←</button><span className="message-avatar large" style={selected.person.avatar_url ? { backgroundImage: `url("${selected.person.avatar_url}")` } : undefined}>{selected.person.avatar_url ? null : initials(selected.person.display_name)}</span><div><strong>{selected.person.display_name}</strong><small>@{selected.person.username ?? "member"} · <span className={otherOnline ? "chat-presence online" : "chat-presence"}>{otherOnline ? "Active in chat" : "Offline"}</span></small>{otherTyping && <span className="typing-indicator" aria-live="polite">Typing…</span>}</div>{selected.person.username && <Link href={"/u/"+selected.person.username}>View profile ↗</Link>}</header>
-          <div className="chat-history">{messagesLoading ? <p className="messages-muted">Loading messages…</p> : visibleMessages.length === 0 ? <div className="chat-start"><span>✦</span><strong>Say hello.</strong><p>Your private conversation starts here.</p></div> : visibleMessages.map(message => <div key={message.id} className={message.sender_id === userId ? "message-bubble own" : "message-bubble"}>{message.message_type === "voice" ? <div className="voice-message"><span>🎤 Voice note</span>{audioUrls[message.id] ? <audio controls preload="none" src={audioUrls[message.id]} /> : <small>Loading secure audio…</small>}<small>{Math.max(1, Math.round((message.duration_ms ?? 0) / 1000))} sec</small></div> : <p>{message.body}</p>}<time>{time(message.created_at)}{selected.otherReadAt && message.sender_id === userId && new Date(selected.otherReadAt).getTime() >= new Date(message.created_at).getTime() ? " · Seen" : ""}</time></div>)}</div>
-          <form className="message-composer" onSubmit={event => { event.preventDefault(); void sendMessage(); }}><textarea value={draft} onChange={event => handleDraftChange(event.target.value)} onBlur={stopTyping} placeholder="Write a private message…" rows={1} maxLength={4000} aria-label="Write a private message"/><button type="button" className={recording ? "voice-record-button recording" : "voice-record-button"} onClick={recording ? stopVoiceRecording : () => void startVoiceRecording()} disabled={sending || uploadingVoice}>{uploadingVoice ? "Uploading…" : recording ? "Stop & send" : "🎙 Voice"}</button><button type="submit" disabled={sending || !draft.trim()}>{sending ? "…" : "Send ↗"}</button></form>
+        {selected ? <><header className="chat-header"><button type="button" className="mobile-inbox-back" onClick={() => setSelectedId("")} aria-label="Back to inbox">←</button><span className="message-avatar large" style={selected.person.avatar_url ? { backgroundImage: `url("${selected.person.avatar_url}")` } : undefined}>{selected.person.avatar_url ? null : initials(selected.person.display_name)}</span><div><strong>{selected.person.display_name}</strong><small>@{selected.person.username ?? "member"} · <span className={otherOnline ? "chat-presence online" : "chat-presence"}>{otherOnline ? "Active in chat" : "Offline"}</span></small>{otherTyping && <span className="typing-indicator" aria-live="polite">Typing…</span>}</div>{selected.kind === "direct" && selected.person.username && <Link href={"/u/"+selected.person.username}>View profile ↗</Link>}{selected.kind === "direct" && <button type="button" onClick={() => void toggleBlock()}>{blocked ? "Unblock" : "Block"}</button>}<button type="button" onClick={() => void reportSelected()}>Report</button></header>
+          <div className="chat-history">{messagesLoading ? <p className="messages-muted">Loading messages…</p> : visibleMessages.length === 0 ? <div className="chat-start"><span>✦</span><strong>Say hello.</strong><p>Your private conversation starts here.</p></div> : visibleMessages.map(message => <div key={message.id} className={message.sender_id === userId ? "message-bubble own" : "message-bubble"}>{message.message_type === "voice" ? <div className="voice-message"><span>🎤 Voice note</span>{audioUrls[message.id] ? <audio controls preload="none" src={audioUrls[message.id]} /> : <small>Loading secure audio…</small>}<small>{Math.max(1, Math.round((message.duration_ms ?? 0) / 1000))} sec</small></div> : message.message_type === "image" ? (attachmentUrls[message.id] ? <a href={attachmentUrls[message.id]} target="_blank" rel="noreferrer"><img className="chat-attachment-image" src={attachmentUrls[message.id]} alt="Shared image"/></a> : <small>Loading secure image…</small>) : message.message_type === "file" ? (attachmentUrls[message.id] ? <a className="chat-attachment-file" href={attachmentUrls[message.id]} target="_blank" rel="noreferrer">▤ Open attachment</a> : <small>Loading secure file…</small>) : <p>{message.body}</p>}<time>{time(message.created_at)}{selected.otherReadAt && message.sender_id === userId && new Date(selected.otherReadAt).getTime() >= new Date(message.created_at).getTime() ? " · Seen" : ""}</time></div>)}</div>
+          <form className="message-composer" onSubmit={event => { event.preventDefault(); void sendMessage(); }}><textarea value={draft} onChange={event => handleDraftChange(event.target.value)} onBlur={stopTyping} placeholder="Write a private message…" rows={1} maxLength={4000} aria-label="Write a private message"/><input ref={attachmentInputRef} type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain" onChange={event => { const file = event.target.files?.[0]; if (file) void uploadAttachment(file); event.currentTarget.value = ""; }}/><button type="button" className="attach-file-button" onClick={() => attachmentInputRef.current?.click()} disabled={sending || uploadingAttachment || uploadingVoice}>{uploadingAttachment ? "Uploading…" : "＋ Attach"}</button><button type="button" className={recording ? "voice-record-button recording" : "voice-record-button"} onClick={recording ? stopVoiceRecording : () => void startVoiceRecording()} disabled={sending || uploadingVoice || uploadingAttachment}>{uploadingVoice ? "Uploading…" : recording ? "Stop & send" : "🎙 Voice"}</button><button type="submit" disabled={sending || !draft.trim()}>{sending ? "…" : "Send ↗"}</button></form>
         </> : <div className="chat-empty"><div className="messages-empty-icon">✉</div><h2>Choose a conversation.</h2><p>Search a FutureNet member to start a private chat.</p></div>}
       </section>
     </section>
