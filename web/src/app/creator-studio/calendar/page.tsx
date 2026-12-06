@@ -41,7 +41,7 @@ export default function ContentCalendarPage(){
 
  useEffect(()=>{
   active.current=true;
-  void loadPlans();
+  void Promise.resolve().then(()=>loadPlans());
   return()=>{active.current=false;};
  },[loadPlans]);
 
