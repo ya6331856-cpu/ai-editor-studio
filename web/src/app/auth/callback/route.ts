@@ -21,5 +21,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL("/auth/error", request.url));
   }
 
-  return NextResponse.redirect(new URL(safeNext, request.url));
+  const destination = new URL(safeNext, request.url);
+  if (safeNext === "/auth/reset-password") {
+    destination.searchParams.set("recovery", "1");
+  }
+  return NextResponse.redirect(destination);
 }
