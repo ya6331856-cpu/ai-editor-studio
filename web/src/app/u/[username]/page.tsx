@@ -7,6 +7,8 @@ import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
 type Profile = { id:string; username:string|null; display_name:string; bio:string; avatar_url:string|null; website_url:string|null };
 type Post = { id:string; content:string; created_at:string; post_likes:{count:number}[]; post_comments:{count:number}[] };
+type Connection = { id:string; username:string|null; display_name:string; avatar_url:string|null };
+type FollowRow = { profiles:Connection|null };
 
 function initials(name:string){return name.trim().split(/\s+/).slice(0,2).map(x=>x[0]?.toUpperCase()??"").join("")||"FN";}
 function timeAgo(value:string){const seconds=Math.max(0,Math.floor((Date.now()-new Date(value).getTime())/1000));return seconds<60?"just now":seconds<3600?`${Math.floor(seconds/60)}m ago`:seconds<86400?`${Math.floor(seconds/3600)}h ago`:`${Math.floor(seconds/86400)}d ago`;}
@@ -17,6 +19,7 @@ export default function PublicProfilePage(){
  const [profile,setProfile]=useState<Profile|null>(null),[posts,setPosts]=useState<Post[]>([]);
  const [postCount,setPostCount]=useState(0),[viewerId,setViewerId]=useState(""),[isFollowing,setIsFollowing]=useState(false);
  const [followers,setFollowers]=useState(0),[following,setFollowing]=useState(0);
+ const [listType,setListType]=useState<"followers"|"following"|null>(null),[connections,setConnections]=useState<Connection[]>([]),[listLoading,setListLoading]=useState(false);
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const configured=isSupabaseConfigured(),supabase=useMemo(()=>configured?createClient():null,[configured]);
 
@@ -46,6 +49,17 @@ export default function PublicProfilePage(){
   if(active)setLoading(false);
  }void load();return()=>{active=false};},[supabase,username]);
 
+ async function loadConnections(type:"followers"|"following"){
+  if(!supabase||!profile)return;
+  setListType(type);setListLoading(true);setConnections([]);
+  const column=type==="followers"?"follower_id":"following_id";
+  const relation=type==="followers"?"profiles!follows_follower_id_fkey":"profiles!follows_following_id_fkey";
+  const {data,error}=await supabase.from("follows").select(`${column}, ${relation}(id,username,display_name,avatar_url)`).eq(type==="followers"?"following_id":"follower_id",profile.id).order("created_at",{ascending:false}).limit(100);
+  if(error){setNotice("Connection list load nahi ho saki.");setListLoading(false);return;}
+  setConnections(((data??[]) as unknown as FollowRow[]).map(row=>row.profiles).filter((item):item is Connection=>Boolean(item)));
+  setListLoading(false);
+ }
+
  async function toggleFollow(){
   if(!supabase||!profile)return;
   if(!viewerId){setNotice("Follow karne ke liye pehle sign in karo.");return;}
@@ -70,17 +84,18 @@ export default function PublicProfilePage(){
    <section className="public-profile-card">
     <div className="public-profile-cover"><span>FUTURENET COMMUNITY</span></div>
     <div className="public-profile-main">
-     <div className="public-profile-avatar">{initials(profile.display_name)}</div>
+     <div className="public-profile-avatar" style={profile.avatar_url?{backgroundImage:`url("${profile.avatar_url}")`}:undefined}>{profile.avatar_url?null:initials(profile.display_name)}</div>
      <div className="public-profile-actions">{ownProfile?<Link className="profile-edit-button" href="/profile/setup">Edit profile ↗</Link>:<button className="profile-edit-button" onClick={()=>void toggleFollow()} disabled={busy}>{busy?"Please wait…":isFollowing?"Following ✓":"Follow +"}</button>}</div>
      <h1>{profile.display_name}</h1><p className="public-profile-username">@{profile.username}</p>
      {profile.bio&&<p className="public-profile-bio">{profile.bio}</p>}
      {website&&<a className="public-profile-website" href={website} target="_blank" rel="noreferrer">{website}</a>}
-     <div className="public-profile-stats"><div><strong>{postCount}</strong><span>Posts</span></div><div><strong>{followers}</strong><span>Followers</span></div><div><strong>{following}</strong><span>Following</span></div></div>
+     <div className="public-profile-stats"><div><strong>{postCount}</strong><span>Posts</span></div><button type="button" onClick={()=>void loadConnections("followers")}><strong>{followers}</strong><span>Followers</span></button><button type="button" onClick={()=>void loadConnections("following")}><strong>{following}</strong><span>Following</span></button></div>
      {notice&&<p className="inline-notice" role="status">{notice}</p>}
     </div>
    </section>
+   {listType&&<section className="connections-panel" aria-label={listType}><div className="connections-heading"><h2>{listType==="followers"?"Followers":"Following"}</h2><button type="button" onClick={()=>setListType(null)} aria-label="Close list">×</button></div>{listLoading?<p className="connections-empty">Loading…</p>:connections.length===0?<p className="connections-empty">Abhi yahan koi nahi hai.</p>:connections.map(person=><Link className="connection-row" href={person.username? `/u/${person.username}` : "#"} key={person.id} onClick={()=>setListType(null)}><div className="connection-avatar" style={person.avatar_url?{backgroundImage:`url("${person.avatar_url}")`}:undefined}>{person.avatar_url?null:initials(person.display_name)}</div><div><strong>{person.display_name}</strong><span>@{person.username??"member"}</span></div><span className="connection-arrow">↗</span></Link>)}</section>}
    <section className="public-profile-posts"><div className="feed-heading"><h2>Posts</h2><span>Latest from @{profile.username}</span></div>
-    {posts.length===0?<div className="post card empty-feed"><div className="empty-feed-icon">✦</div><h2>No posts yet.</h2><p>Jab yahan posts share hongi, sab yahin dikhenगी.</p></div>:posts.map(post=><article className="post card public-user-post" key={post.id}><div className="post-header"><div className="avatar violet">{initials(profile.display_name)}</div><div className="post-author"><strong>{profile.display_name}</strong><span>@{profile.username} · {timeAgo(post.created_at)}</span></div></div><p className="post-copy">{post.content}</p><div className="post-stats"><span>{post.post_likes?.[0]?.count??0} appreciations</span><span>{post.post_comments?.[0]?.count??0} comments</span></div></article>)}
+    {posts.length===0?<div className="post card empty-feed"><div className="empty-feed-icon">✦</div><h2>No posts yet.</h2><p>Jab yahan posts share hongi, sab yahin dikhenगी.</p></div>:posts.map(post=><article className="post card public-user-post" key={post.id}><div className="post-header"><div className="avatar violet" style={profile.avatar_url?{backgroundImage:`url("${profile.avatar_url}")`}:undefined}>{profile.avatar_url?null:initials(profile.display_name)}</div><div className="post-author"><strong>{profile.display_name}</strong><span>@{profile.username} · {timeAgo(post.created_at)}</span></div></div><p className="post-copy">{post.content}</p><div className="post-stats"><span>{post.post_likes?.[0]?.count??0} appreciations</span><span>{post.post_comments?.[0]?.count??0} comments</span></div></article>)}
    </section>
    <p className="public-profile-footer">FutureNet Social · A better space to be social.</p>
   </div>
