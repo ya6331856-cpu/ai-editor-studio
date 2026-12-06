@@ -291,13 +291,14 @@ export default function MessagesPage() {
     await loadConversations(userId); setSelectedId(group.id); setSending(false);
   }
 
-  const refreshBlockState = useCallback(async (personId: string) => {
-    if (!supabase || !userId || !personId) { setBlocked(false); return; }
-    const { data } = await supabase.from("user_blocks").select("blocked_id").eq("blocker_id", userId).eq("blocked_id", personId).maybeSingle();
-    setBlocked(Boolean(data));
-  }, [supabase, userId]);
-
-  useEffect(() => { if (selected?.kind === "direct" && selected.person.id) void refreshBlockState(selected.person.id); }, [refreshBlockState, selected?.kind, selected?.person.id]);
+  useEffect(() => {
+    if (!supabase || !userId || selected?.kind !== "direct" || !selected.person.id) return;
+    let active = true;
+    void supabase.from("user_blocks").select("blocked_id").eq("blocker_id", userId)
+      .eq("blocked_id", selected.person.id).maybeSingle()
+      .then(({ data }) => { if (active) setBlocked(Boolean(data)); });
+    return () => { active = false; };
+  }, [supabase, userId, selected?.kind, selected?.person.id]);
 
   async function toggleBlock() {
     if (!supabase || !selected?.person.id) return;
