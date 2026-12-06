@@ -1,9 +1,9 @@
 export const navigation = [
   { label: "Home", icon: "⌂", href: "/" },
-  { label: "Explore", icon: "⌕", href: "#explore" },
-  { label: "Create", icon: "+", href: "#create" },
+  { label: "Explore", icon: "⌕", href: "/explore" },
+  { label: "Create", icon: "+", href: "/create" },
   { label: "Messages", icon: "✉", href: "/messages" },
-  { label: "Profile", icon: "◉", href: "#profile" },
+  { label: "Profile", icon: "◉", href: "/profile" },
 ] as const;
 
 export function formatCount(value: number): string {
