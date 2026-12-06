@@ -46,23 +46,12 @@ export default function LoginPage() {
     try {
       const supabase = createClient();
 
-      if (mode === "signup") {
-        const { error: authError } = await supabase.auth.signUp({
-          email: email.trim(),
-          password,
-        });
-
-        if (authError) throw authError;
-        setOtpStep(true);
-        setMessage("6-digit verification code tumhare email par bhej diya gaya hai. Inbox aur spam folder check karo.");
-      } else {
-        const { error: authError } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password,
-        });
-        if (authError) throw authError;
-        router.replace("/");
-      }
+      const { error: authError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      if (authError) throw authError;
+      router.replace("/");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Kuch galat ho gaya. Dobara try karo.");
     } finally {
