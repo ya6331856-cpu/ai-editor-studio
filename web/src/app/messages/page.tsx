@@ -315,6 +315,7 @@ export default function MessagesPage() {
   // membership so a removed member's client leaves the private channel promptly.
   useEffect(() => {
     if (!supabase || !userId || selected?.kind !== "group" || !selectedId) return;
+    const client = supabase;
     let active = true;
     let checking = false;
     let revoked = false;
@@ -322,7 +323,7 @@ export default function MessagesPage() {
     async function verifyMembership() {
       if (!active || checking || revoked) return;
       checking = true;
-      const { data, error } = await supabase.from("conversation_participants")
+      const { data, error } = await client.from("conversation_participants")
         .select("user_id").eq("conversation_id", selectedId).eq("user_id", userId).maybeSingle();
       checking = false;
       if (!active || error || data) return;
@@ -330,7 +331,7 @@ export default function MessagesPage() {
       revoked = true;
       const channel = realtimeChannelRef.current;
       realtimeChannelRef.current = null;
-      if (channel) await supabase.removeChannel(channel);
+      if (channel) await client.removeChannel(channel);
       setMessages(current => current.filter(message => message.conversation_id !== selectedId));
       setAudioUrls({});
       setAttachmentUrls({});
