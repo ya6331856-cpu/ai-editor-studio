@@ -38,7 +38,7 @@ npm run build
 
 ## Not connected yet
 
-Real social posts and feed persistence, photo/video uploads, private messaging, notifications, AI execution, creator earnings, and payments are not implemented yet. The profile schema is live in the FutureNet Supabase project; profile onboarding is implemented in this branch and still needs an end-to-end signup test. Sample content and interactions stay in the browser preview and do not publish to a real social network.
+Real social posts and feed persistence, photo/video uploads, notifications, AI execution, creator earnings, and payments are not implemented yet. The profile schema is live in the FutureNet Supabase project; profile onboarding is implemented in this branch and still needs an end-to-end signup test. Sample content and interactions stay in the browser preview and do not publish to a real social network.
 
 ## Product and safety principles
 
@@ -88,3 +88,11 @@ The public account launch should wait until FutureNet Terms and Privacy Policy a
 - Public avatar files are stored in the `avatars` bucket; uploads and deletes are restricted to the signed-in user's own UUID folder.
 - Profile pages display clickable Followers and Following lists.
 - The profile editor uploads a new photo before updating the profile and attempts to clean up the previous owned avatar.
+
+
+## Private direct messaging foundation
+
+- Authenticated members can start one-to-one text conversations by searching public member names or usernames.
+- Conversation membership and message reads/sends are protected by Row Level Security; messages are visible only to conversation participants.
+- New messages stream into the open conversation using Supabase Realtime Postgres Changes.
+- The participant read timestamp is updated when a conversation is opened. Typing indicators, online presence, attachments, voice notes, calls, group chats, blocking/reporting, and end-to-end encryption are not implemented in this stage.
