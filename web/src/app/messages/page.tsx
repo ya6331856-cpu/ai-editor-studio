@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
 type Person = { id: string; username: string | null; display_name: string; avatar_url: string | null };
@@ -23,9 +24,40 @@ export default function MessagesPage() {
   const [messagesLoading, setMessagesLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState("");
+  const [otherOnline, setOtherOnline] = useState(false);
+  const [otherTyping, setOtherTyping] = useState(false);
+  const realtimeChannelRef = useRef<RealtimeChannel | null>(null);
+  const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const typingActiveRef = useRef(false);
   const configured = isSupabaseConfigured();
   const supabase = useMemo(() => configured ? createClient() : null, [configured]);
   const selected = conversations.find(item => item.id === selectedId) ?? null;
+
+  const sendTyping = useCallback((isTyping: boolean) => {
+    if (!realtimeChannelRef.current || typingActiveRef.current === isTyping) return;
+    typingActiveRef.current = isTyping;
+    void realtimeChannelRef.current.send({
+      type: "broadcast",
+      event: "typing",
+      payload: { user_id: userId, is_typing: isTyping },
+    });
+  }, [userId]);
+
+  function handleDraftChange(value: string) {
+    setDraft(value.slice(0, 4000));
+    if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+    if (!value.trim()) {
+      sendTyping(false);
+      return;
+    }
+    sendTyping(true);
+    typingTimerRef.current = setTimeout(() => sendTyping(false), 1400);
+  }
+
+  function stopTyping() {
+    if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+    sendTyping(false);
+  }
 
   const loadConversations = useCallback(async (uid: string) => {
     if (!supabase) return;
@@ -88,7 +120,20 @@ export default function MessagesPage() {
         .eq("conversation_id", selectedId).eq("user_id", userId);
     }
     void loadMessages();
-    const channel = supabase.channel("dm-" + selectedId)
+    setOtherOnline(false);
+    setOtherTyping(false);
+    typingActiveRef.current = false;
+    const channel = supabase.channel("dm-" + selectedId, {
+      config: { private: true, presence: { key: userId } },
+    })
+      .on("presence", { event: "sync" }, () => {
+        const presences = Object.values(channel.presenceState()).flat() as Array<{ user_id?: string }>;
+        setOtherOnline(presences.some(presence => presence.user_id === selected?.person.id));
+      })
+      .on("broadcast", { event: "typing" }, ({ payload }) => {
+        const event = payload as { user_id?: string; is_typing?: boolean };
+        if (event.user_id !== userId) setOtherTyping(Boolean(event.is_typing));
+      })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: "conversation_id=eq." + selectedId },
         payload => {
           const incoming = payload.new as Message;
@@ -101,9 +146,22 @@ export default function MessagesPage() {
         })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "conversation_participants", filter: "conversation_id=eq." + selectedId },
         () => { if (active) void loadConversations(userId); })
-      .subscribe();
-    return () => { active = false; void supabase.removeChannel(channel); };
-  }, [supabase, selectedId, userId, loadConversations]);
+      .subscribe(async status => {
+        if (status === "SUBSCRIBED") {
+          realtimeChannelRef.current = channel;
+          await channel.track({ user_id: userId, online_at: new Date().toISOString() });
+        }
+      });
+    return () => {
+      active = false;
+      if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+      typingActiveRef.current = false;
+      realtimeChannelRef.current = null;
+      setOtherOnline(false);
+      setOtherTyping(false);
+      void supabase.removeChannel(channel);
+    };
+  }, [supabase, selectedId, userId, loadConversations, selected?.person.id]);
 
   useEffect(() => {
     if (!supabase || !userId || search.trim().length < 2) { setResults([]); return; }
@@ -152,6 +210,7 @@ export default function MessagesPage() {
   async function sendMessage() {
     const body = draft.trim();
     if (!body || !supabase || !userId || !selectedId) return;
+    stopTyping();
     setSending(true); setNotice("");
     const { data, error } = await supabase.from("messages")
       .insert({ conversation_id: selectedId, sender_id: userId, body })
@@ -180,9 +239,9 @@ export default function MessagesPage() {
         <Link className="messages-back-link" href="/">← Back to feed</Link>
       </aside>
       <section className="chat-panel">
-        {selected ? <><header className="chat-header"><span className="message-avatar large" style={selected.person.avatar_url ? { backgroundImage: `url("${selected.person.avatar_url}")` } : undefined}>{selected.person.avatar_url ? null : initials(selected.person.display_name)}</span><div><strong>{selected.person.display_name}</strong><small>@{selected.person.username ?? "member"}</small></div>{selected.person.username && <Link href={"/u/"+selected.person.username}>View profile ↗</Link>}</header>
+        {selected ? <><header className="chat-header"><span className="message-avatar large" style={selected.person.avatar_url ? { backgroundImage: `url("${selected.person.avatar_url}")` } : undefined}>{selected.person.avatar_url ? null : initials(selected.person.display_name)}</span><div><strong>{selected.person.display_name}</strong><small>@{selected.person.username ?? "member"} · <span className={otherOnline ? "chat-presence online" : "chat-presence"}>{otherOnline ? "Active in chat" : "Offline"}</span></small>{otherTyping && <span className="typing-indicator" aria-live="polite">Typing…</span>}</div>{selected.person.username && <Link href={"/u/"+selected.person.username}>View profile ↗</Link>}</header>
           <div className="chat-history">{messagesLoading ? <p className="messages-muted">Loading messages…</p> : messages.length === 0 ? <div className="chat-start"><span>✦</span><strong>Say hello.</strong><p>Your private conversation starts here.</p></div> : messages.map(message => <div key={message.id} className={message.sender_id === userId ? "message-bubble own" : "message-bubble"}><p>{message.body}</p><time>{time(message.created_at)}{selected.otherReadAt && message.sender_id === userId && new Date(selected.otherReadAt).getTime() >= new Date(message.created_at).getTime() ? " · Seen" : ""}</time></div>)}</div>
-          <form className="message-composer" onSubmit={event => { event.preventDefault(); void sendMessage(); }}><textarea value={draft} onChange={event => setDraft(event.target.value.slice(0,4000))} placeholder="Write a private message…" rows={1} maxLength={4000} aria-label="Write a private message"/><button type="submit" disabled={sending || !draft.trim()}>{sending ? "…" : "Send ↗"}</button></form>
+          <form className="message-composer" onSubmit={event => { event.preventDefault(); void sendMessage(); }}><textarea value={draft} onChange={event => handleDraftChange(event.target.value)} onBlur={stopTyping} placeholder="Write a private message…" rows={1} maxLength={4000} aria-label="Write a private message"/><button type="submit" disabled={sending || !draft.trim()}>{sending ? "…" : "Send ↗"}</button></form>
         </> : <div className="chat-empty"><div className="messages-empty-icon">✉</div><h2>Choose a conversation.</h2><p>Search a FutureNet member to start a private chat.</p></div>}
       </section>
     </section>
