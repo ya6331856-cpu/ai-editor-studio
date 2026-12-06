@@ -319,3 +319,88 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
  outline:2px solid #fff!important;outline-offset:3px
 }
 ::selection{background:#fff;color:#000}
+
+
+/* Home feed refinement: editorial spacing, stronger hierarchy, monochrome surfaces */
+.app-shell{width:min(1500px,100%);grid-template-columns:250px minmax(0,720px) 300px;gap:clamp(22px,3vw,42px);padding:0 clamp(18px,3vw,42px)}
+.sidebar{padding-top:38px;padding-right:22px}
+.brand{font-size:18px;letter-spacing:-.7px}
+.brand-mark{background:#fff!important;color:#000!important;border-radius:12px;box-shadow:none!important}
+.sidebar-label,.eyebrow{color:#888!important;font-size:10px;letter-spacing:1.5px}
+.sidebar-label{margin-top:48px}
+.main-nav{gap:5px}
+.nav-item{height:48px;border-radius:10px;color:#aaa;font-size:13px}
+.nav-item:hover,.nav-item.active{background:#151515!important;color:#fff!important;box-shadow:inset 2px 0 #fff}
+.nav-icon{font-size:18px;filter:grayscale(1)}
+.main-column{padding-top:38px}
+.topline{margin-bottom:28px}
+.topline h1{font-size:32px;letter-spacing:-1.2px}
+.preview-pill{color:#fff;border-color:#444;background:#101010;font-size:9px}
+.icon-button{background:#090909;color:#fff;border-color:#333}
+.card,.side-card{background:#080808!important;border:1px solid #292929;border-radius:16px;box-shadow:0 12px 32px rgba(0,0,0,.18)}
+.composer{padding:20px;gap:15px}
+.composer textarea{font-size:14px;min-height:58px;line-height:1.65}
+.composer textarea::placeholder{color:#777}
+.composer-footer{padding-top:15px;margin-top:10px}
+.composer-tools{color:#fff;gap:18px}
+.composer-tools small{color:#999}
+.primary-button{border-radius:9px;padding:11px 16px;font-size:11px}
+.feed-heading{margin:32px 2px 16px}
+.feed-heading h2,.side-title h2{font-size:16px;letter-spacing:-.25px}
+.text-button,.show-more{color:#ddd;font-size:11px}
+.feed-list{gap:15px}
+.post{padding:20px 21px 12px}
+.post-header{gap:12px}
+.post-author strong{font-size:13px}
+.post-author span{font-size:10px;color:#888}
+.avatar{border-radius:13px;background:#1b1b1b!important;color:#fff!important}
+.post-tag{background:#151515;color:#ccc;border:1px solid #303030}
+.post-copy{font-size:14px;line-height:1.75;color:#eee;margin:18px 0}
+.post-stats{font-size:10px;color:#999;padding-bottom:14px}
+.post-actions{padding:13px 0 3px}
+.post-action{font-size:11px;color:#aaa;transition:color .15s ease}
+.post-action:hover,.post-action.selected{color:#fff!important}
+.post-action span{font-size:17px}
+.right-column{padding-top:38px;border-color:#262626}
+.search-box{background:#090909;border-color:#2c2c2c;height:44px}
+.search-box input{font-size:12px}
+.side-card{padding:19px;margin-bottom:16px}
+.ai-card{background:#0a0a0a!important}
+.ai-orb{background:#1b1b1b!important;color:#fff!important}
+.ai-card h2{font-size:21px;letter-spacing:-.5px}
+.ai-card p{font-size:12px;color:#aaa;line-height:1.75}
+.ai-button{background:#fff!important;color:#000!important}
+.trend-row{border-color:#292929}
+.trend-row strong{font-size:12px}
+.trend-row small{font-size:10px;color:#888}
+.creator-card strong{font-size:12px}
+.creator-card p{font-size:10px}
+.creator-icon{background:#1b1b1b!important;color:#fff!important}
+.section-notice{background:#0b0b0b;border-color:#333}
+.section-notice p{color:#aaa}
+.inline-notice{color:#fff}
+.demo-caption,.right-footer,.sidebar-foot{color:#777}
+.floating-ai{background:#fff!important;color:#000!important;border:1px solid #fff;box-shadow:0 8px 28px rgba(0,0,0,.55)}
+.mobile-nav{background:rgba(0,0,0,.98)!important;border-top:1px solid #303030}
+.mobile-nav-item{color:#888}
+.mobile-nav-item.active{color:#fff!important}
+@media(max-width:1120px){.app-shell{grid-template-columns:215px minmax(0,1fr);gap:26px;padding:0 22px}}
+@media(max-width:700px){
+ .app-shell{padding:0 14px 88px}
+ .mobile-header{height:62px;border-color:#292929}
+ .main-column{padding:23px 0 28px}
+ .topline{margin-bottom:22px}
+ .topline h1{font-size:27px}
+ .top-actions{gap:7px}
+ .preview-pill{display:none}
+ .composer{padding:15px;border-radius:14px}
+ .composer textarea{font-size:13px;min-height:52px}
+ .composer-tools{gap:10px}
+ .primary-button{padding:10px 12px}
+ .feed-heading{margin:26px 2px 13px}
+ .post{padding:16px 15px 10px;border-radius:14px}
+ .post-copy{font-size:13px;line-height:1.7;margin:15px 0}
+ .post-actions{gap:6px}
+ .post-action{font-size:10px;gap:5px}
+ .floating-ai{bottom:84px}
+}
