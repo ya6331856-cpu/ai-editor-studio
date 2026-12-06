@@ -31,6 +31,14 @@ export default function HomePage(){
   }
   setPosts(rows);setLoading(false);
  },[supabase]);
+ const refreshOpenComments=useCallback(async()=>{
+  if(!supabase||!openComments.length)return;
+  const results=await Promise.all(openComments.map(async id=>{
+   const {data,error}=await supabase.from("post_comments").select("id,content,created_at,profiles!post_comments_user_id_fkey(display_name,username,avatar_url)").eq("post_id",id).order("created_at",{ascending:true}).limit(100);
+   return error?null:[id,(data??[]) as unknown as Comment[]] as const;
+  }));
+  setComments(old=>{const next={...old};for(const result of results)if(result)next[result[0]]=result[1];return next;});
+ },[supabase,openComments]);
  useEffect(()=>{let activeEffect=true;async function init(){
   if(!supabase){setLoading(false);return;}
   const {data:{user}}=await supabase.auth.getUser();if(!activeEffect)return;
@@ -62,7 +70,7 @@ export default function HomePage(){
   if(!supabase)return;
   const scheduleFeedRefresh=()=>{
    if(feedRefreshTimer.current)clearTimeout(feedRefreshTimer.current);
-   feedRefreshTimer.current=setTimeout(()=>{void loadFeed();},250);
+   feedRefreshTimer.current=setTimeout(()=>{void loadFeed();void refreshOpenComments();},250);
   };
   const channel=supabase.channel("feed-live")
    .on("postgres_changes",{event:"*",schema:"public",table:"posts"},scheduleFeedRefresh)
@@ -73,7 +81,7 @@ export default function HomePage(){
    if(feedRefreshTimer.current)clearTimeout(feedRefreshTimer.current);
    void supabase.removeChannel(channel);
   };
- },[supabase,loadFeed]);
+ },[supabase,loadFeed,refreshOpenComments]);
 
  useEffect(()=>{
   if(loading||!posts.length)return;
