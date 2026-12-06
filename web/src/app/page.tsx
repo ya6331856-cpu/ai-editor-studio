@@ -77,10 +77,13 @@ export default function HomePage(){
    if(active&&!error)setUnreadNotifications(count??0);
   };
   void refreshUnread();
+  const refreshOnReturn=()=>{if(document.visibilityState==="visible")void refreshUnread();};
+  window.addEventListener("focus",refreshOnReturn);
+  document.addEventListener("visibilitychange",refreshOnReturn);
   const channel=supabase.channel("notifications:"+userId,{config:{private:true}})
    .on("postgres_changes",{event:"*",schema:"public",table:"notifications",filter:"recipient_id=eq."+userId},()=>{void refreshUnread();})
    .subscribe();
-  return()=>{active=false;void supabase.removeChannel(channel);};
+  return()=>{active=false;window.removeEventListener("focus",refreshOnReturn);document.removeEventListener("visibilitychange",refreshOnReturn);void supabase.removeChannel(channel);};
  },[supabase,userId]);
 
  useEffect(()=>{
