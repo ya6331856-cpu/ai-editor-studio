@@ -13,6 +13,7 @@ type NoticeRow = {
   read_at: string | null;
 };
 type Actor = { id: string; username: string | null; display_name: string; avatar_url: string | null };
+const PAGE_SIZE = 20;
 
 export default function NotificationsPage() {
   const configured = isSupabaseConfigured();
@@ -21,23 +22,38 @@ export default function NotificationsPage() {
   const [items, setItems] = useState<NoticeRow[]>([]);
   const [actors, setActors] = useState<Record<string, Actor>>({});
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
   const [notice, setNotice] = useState("");
 
-  const load = useCallback(async (uid: string) => {
+  const load = useCallback(async (uid: string, offset = 0, append = false) => {
     if (!supabase) return;
     const { data, error } = await supabase.from("notifications")
       .select("id,actor_id,type,entity_id,created_at,read_at")
-      .eq("recipient_id", uid).order("created_at", { ascending: false }).limit(100);
-    if (error) { setNotice("Notifications load nahi ho paayi. Dobara try karo."); setLoading(false); return; }
+      .eq("recipient_id", uid).order("created_at", { ascending: false }).order("id", { ascending: false })
+      .range(offset, offset + PAGE_SIZE - 1);
+    if (error) {
+      setNotice("Notifications load nahi ho paayi. Dobara try karo.");
+      setLoading(false);
+      setLoadingMore(false);
+      return;
+    }
     const rows = (data ?? []) as NoticeRow[];
-    setItems(rows);
+    setItems(current => {
+      if (!append) return rows;
+      const known = new Set(current.map(item => item.id));
+      return [...current, ...rows.filter(item => !known.has(item.id))];
+    });
+    setHasMore(rows.length === PAGE_SIZE);
     const actorIds = [...new Set(rows.map(row => row.actor_id).filter((id): id is string => Boolean(id)))];
     if (actorIds.length) {
       const { data: people } = await supabase.from("profiles")
         .select("id,username,display_name,avatar_url").in("id", actorIds);
-      setActors(Object.fromEntries((people ?? []).map(person => [person.id, person as Actor])));
-    } else setActors({});
+      const nextActors = Object.fromEntries((people ?? []).map(person => [person.id, person as Actor]));
+      setActors(current => append ? { ...current, ...nextActors } : nextActors);
+    } else if (!append) setActors({});
     setLoading(false);
+    setLoadingMore(false);
   }, [supabase]);
 
   useEffect(() => {
@@ -65,10 +81,17 @@ export default function NotificationsPage() {
 
   async function markRead(id: string) {
     if (!supabase || !userId) return;
-    const { error } = await supabase.from("notifications").update({ read_at: new Date().toISOString() })
+    const readAt = new Date().toISOString();
+    const { error } = await supabase.from("notifications").update({ read_at: readAt })
       .eq("id", id).eq("recipient_id", userId).is("read_at", null);
     if (error) { setNotice("Notification read mark nahi hui."); return; }
-    setItems(current => current.map(item => item.id === id ? { ...item, read_at: new Date().toISOString() } : item));
+    setItems(current => current.map(item => item.id === id ? { ...item, read_at: readAt } : item));
+  }
+
+  function notificationHref(item: NoticeRow, actor: Actor | null) {
+    if (item.type === "message") return item.entity_id ? "/messages?conversation=" + encodeURIComponent(item.entity_id) : "/messages";
+    if (item.type === "follow") return actor?.username ? "/u/" + actor.username : "/profile";
+    return item.entity_id ? "/?post=" + encodeURIComponent(item.entity_id) + "#post-" + item.entity_id : "/";
   }
 
   if (!userId && !loading) return <main className="notifications-page">
@@ -84,7 +107,7 @@ export default function NotificationsPage() {
       {loading ? <p className="notifications-muted">Loading notifications…</p> : items.length === 0 ? <div className="notifications-empty"><h2>You're all caught up.</h2><p>New follows and private message alerts will appear here.</p></div> :
         <div className="notifications-list">{items.map(item => {
           const actor = item.actor_id ? actors[item.actor_id] : null;
-          const href = item.type === "message" ? "/messages" : item.type === "follow" ? (actor?.username ? "/u/" + actor.username : "/profile") : "/";
+          const href = notificationHref(item, actor);
           const description = item.type === "follow" ? "started following you." : item.type === "message" ? "sent you a private message." : item.type === "like" ? "liked your post." : "commented on your post.";
           return <article key={item.id} className={item.read_at ? "notification-item" : "notification-item unread"}>
             <Link href={href} onClick={() => { if (!item.read_at) void markRead(item.id); }} className="notification-main">
@@ -95,7 +118,8 @@ export default function NotificationsPage() {
             {!item.read_at && <button type="button" onClick={() => void markRead(item.id)}>Mark read</button>}
           </article>;
         })}</div>}
-      <button className="notifications-refresh" type="button" onClick={() => void load(userId)}>Refresh</button>
+      {!loading && hasMore && <button className="notifications-refresh" type="button" disabled={loadingMore} onClick={() => { setLoadingMore(true); void load(userId, items.length, true); }}>{loadingMore ? "Loading…" : "Load older notifications"}</button>}
+      {!loading && <button className="notifications-refresh" type="button" onClick={() => void load(userId)}>Refresh</button>}
     </section>
   </main>;
 }
