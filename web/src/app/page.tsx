@@ -13,7 +13,7 @@ const ago=(date:string)=>{const s=Math.max(0,Math.floor((Date.now()-new Date(dat
 
 export default function HomePage(){
  const [posts,setPosts]=useState<Post[]>([]),[draft,setDraft]=useState("");
- const [userId,setUserId]=useState(""),[profile,setProfile]=useState<Profile|null>(null),[likes,setLikes]=useState<string[]>([]);
+ const [userId,setUserId]=useState(""),[profile,setProfile]=useState<Profile|null>(null),[likes,setLikes]=useState<string[]>([]),[unreadNotifications,setUnreadNotifications]=useState(0);
  const [comments,setComments]=useState<Record<string,Comment[]>>({}),[commentText,setCommentText]=useState<Record<string,string>>({});
  const [openComments,setOpenComments]=useState<string[]>([]),[search,setSearch]=useState(""),[notice,setNotice]=useState("");
  const [loading,setLoading]=useState(true),[publishing,setPublishing]=useState(false),[commenting,setCommenting]=useState("");
@@ -36,6 +36,20 @@ export default function HomePage(){
   }
   if(activeEffect)await loadFeed();
  }void init();return()=>{activeEffect=false};},[supabase,loadFeed]);
+
+ useEffect(()=>{
+  if(!supabase||!userId)return;
+  let active=true;
+  const refreshUnread=async()=>{
+   const {count,error}=await supabase.from("notifications").select("id",{count:"exact",head:true}).eq("recipient_id",userId).is("read_at",null);
+   if(active&&!error)setUnreadNotifications(count??0);
+  };
+  void refreshUnread();
+  const channel=supabase.channel("notifications:"+userId,{config:{private:true}})
+   .on("postgres_changes",{event:"*",schema:"public",table:"notifications",filter:"recipient_id=eq."+userId},()=>{void refreshUnread();})
+   .subscribe();
+  return()=>{active=false;void supabase.removeChannel(channel);};
+ },[supabase,userId]);
  const filtered=useMemo(()=>trends.filter(t=>t.name.toLowerCase().includes(search.toLowerCase())),[search]);
  async function publish(){
   const content=draft.trim();if(!content)return;
@@ -66,9 +80,9 @@ export default function HomePage(){
   setCommenting("");
  }
  return <main className="app-shell">
-  <header className="mobile-header"><Link className="brand" href="/"><span className="brand-mark">F</span><span>FutureNet <b>Social</b></span></Link><div className="mobile-header-actions"><Link className="header-auth-link" href={userId?"/profile":"/login"}>{userId?"Profile":"Sign in"}</Link><Link className="icon-button" href="/messages" aria-label="Open messages">✉</Link><Link className="icon-button" href={userId?"/notifications":"/login"} aria-label="Open notifications">♧</Link></div></header>
+  <header className="mobile-header"><Link className="brand" href="/"><span className="brand-mark">F</span><span>FutureNet <b>Social</b></span></Link><div className="mobile-header-actions"><Link className="header-auth-link" href={userId?"/profile":"/login"}>{userId?"Profile":"Sign in"}</Link><Link className="icon-button" href="/messages" aria-label="Open messages">✉</Link><Link className="icon-button" href={userId?"/notifications":"/login"} aria-label="Open notifications">♧{unreadNotifications>0&&<span className="notification-count">{unreadNotifications>99?"99+":unreadNotifications}</span>}</Link></div></header>
   <aside className="sidebar"><Link className="brand desktop-brand" href="/"><span className="brand-mark">F</span><span>FutureNet <b>Social</b></span></Link><div className="sidebar-label">YOUR SPACE</div><nav className="main-nav" aria-label="Main navigation">{navigation.map(item=>item.label==="Profile"?<Link key={item.label} className="nav-item" href={userId?"/profile":"/login"}><span className="nav-icon">{item.icon}</span>{item.label}</Link>:<Link key={item.label} className="nav-item" href={item.href}><span className="nav-icon">{item.icon}</span>{item.label}</Link>)}</nav><div className="sidebar-bottom"><Link className="mini-profile" href={userId?"/profile":"/login"}><div className="avatar mint" style={profile?.avatar_url?{backgroundImage:`url("${profile.avatar_url}")`}:undefined}>{profile?.avatar_url?null:initials(profile?.display_name??"Your profile")}</div><div><strong>{profile?.display_name??"Your profile"}</strong><span>{profile?.username?"@"+profile.username:userId?"Complete your profile":"Sign in to get started"}</span></div><span className="more">↗</span></Link><p className="sidebar-foot">A better space to be social.</p></div></aside>
-  <section className="main-column"><div className="topline"><div><span className="eyebrow">YOUR COMMUNITY</span><h1>Your feed</h1></div><div className="top-actions"><span className="preview-pill">EARLY ACCESS</span><Link className="header-auth-link" href={userId?"/profile/setup":"/login"}>{userId?"Profile":"Sign in"}</Link><Link className="icon-button" href={userId?"/notifications":"/login"} aria-label="Notifications">♧</Link></div></div>
+  <section className="main-column"><div className="topline"><div><span className="eyebrow">YOUR COMMUNITY</span><h1>Your feed</h1></div><div className="top-actions"><span className="preview-pill">EARLY ACCESS</span><Link className="header-auth-link" href={userId?"/profile/setup":"/login"}>{userId?"Profile":"Sign in"}</Link><Link className="icon-button" href={userId?"/notifications":"/login"} aria-label="Notifications">♧{unreadNotifications>0&&<span className="notification-count">{unreadNotifications>99?"99+":unreadNotifications}</span>}</Link></div></div>
    <div className="composer card"><div className="avatar mint" style={profile?.avatar_url?{backgroundImage:`url("${profile.avatar_url}")`}:undefined}>{profile?.avatar_url?null:initials(profile?.display_name??"Your profile")}</div><div className="composer-content"><label className="sr-only" htmlFor="post-draft">Write a post</label><textarea id="post-draft" value={draft} onChange={e=>setDraft(e.target.value.slice(0,2000))} placeholder={userId?"What would you like to share?":"Sign in to share your first post…"} rows={2} maxLength={2000}/><div className="composer-footer"><div className="composer-tools"><span>▧ <small>Photo (soon)</small></span><span>▷ <small>Video (soon)</small></span></div><button className="primary-button" onClick={()=>void publish()} disabled={publishing||!draft.trim()}>{publishing?"Publishing…":"Share post"} <span>↗</span></button></div></div></div>
    {notice&&<p className="inline-notice" role="status">{notice}</p>}<div className="feed-heading"><h2>Latest posts</h2><button className="text-button" onClick={()=>{setLoading(true);void loadFeed()}}>Refresh feed ↻</button></div>
    <div className="feed-list">{loading?<div className="post card"><p className="post-copy">Loading FutureNet feed…</p></div>:posts.length===0?<div className="post card empty-feed"><div className="empty-feed-icon">✦</div><h2>Be the first to post.</h2><p>FutureNet ka real feed ready hai. Sign in karke apni pehli post share karo.</p><Link className="primary-button empty-feed-link" href={userId?"/profile/setup":"/login"}>{userId?"Complete your profile":"Sign in to get started"} ↗</Link></div>:posts.map(post=>{
