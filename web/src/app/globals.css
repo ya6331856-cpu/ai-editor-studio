@@ -1364,3 +1364,8 @@ a,button,input,textarea{-webkit-tap-highlight-color:transparent}
 .post-menu button{width:100%;min-height:35px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:#eee;text-align:left;font-size:10px;font-weight:700}
 .post-menu button:hover:not(:disabled){background:#272727}
 .post-menu button:disabled{opacity:.55;cursor:wait}
+
+
+/* Creator Studio photo post previews */
+.creator-studio-media{display:block;width:min(100%,340px);max-height:260px;margin:10px 0 2px;border:1px solid #303030;border-radius:11px;background:#050505;object-fit:contain;object-position:left center}
+@media(max-width:600px){.creator-studio-media{width:100%;max-height:220px;border-radius:9px}}
