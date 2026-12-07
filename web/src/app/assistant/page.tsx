@@ -114,9 +114,8 @@ export default function AssistantPage() {
           <div>
             <h2>Why is AI chat not available yet?</h2>
             <p>
-              The AI provider and secure server-side connection have not been configured.
-              This page is the product foundation, not a live AI chat. No message is being sent
-              to an AI service from this screen.
+              The secure Gemini connection is prepared. Live replies become available when the server-only
+              GEMINI_API_KEY secret is configured for a FutureNet Preview deployment.
             </p>
           </div>
         </section>

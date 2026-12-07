@@ -16,7 +16,6 @@ type GeminiResponse = {
     };
     finishReason?: string;
   }>;
-  error?: { message?: string; status?: string };
 };
 
 const DEFAULT_MODEL = "gemini-3.1-flash-lite";
@@ -24,13 +23,10 @@ const MAX_MESSAGES = 8;
 const MAX_MESSAGE_LENGTH = 1500;
 const MAX_OUTPUT_TOKENS = 600;
 
-const rateWindow = new Map<string, number[]>();
-const RATE_LIMIT = 8;
-const RATE_WINDOW_MS = 60_000;
-
 function isValidMessage(value: unknown): value is Message {
   if (!value || typeof value !== "object") return false;
   const candidate = value as Record<string, unknown>;
+
   return (
     (candidate.role === "user" || candidate.role === "model") &&
     typeof candidate.text === "string" &&
@@ -39,47 +35,30 @@ function isValidMessage(value: unknown): value is Message {
   );
 }
 
-function getRateLimit(userId: string) {
-  const now = Date.now();
-  const recent = (rateWindow.get(userId) ?? []).filter(timestamp => now - timestamp < RATE_WINDOW_MS);
-
-  if (recent.length >= RATE_LIMIT) {
-    rateWindow.set(userId, recent);
-    return false;
+async function getAuthenticatedContext() {
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user) return null;
+    return { supabase, user: data.user };
+  } catch {
+    return null;
   }
-
-  recent.push(now);
-  rateWindow.set(userId, recent);
-
-  if (rateWindow.size > 5000) {
-    for (const [key, timestamps] of rateWindow) {
-      if (timestamps.every(timestamp => now - timestamp >= RATE_WINDOW_MS)) rateWindow.delete(key);
-    }
-  }
-
-  return true;
-}
-
-async function getAuthenticatedUser() {
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) return null;
-  return data.user;
 }
 
 export async function GET() {
-  const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
-  const safeModel = /^[a-zA-Z0-9._-]+$/.test(model) ? model : DEFAULT_MODEL;
+  const modelName = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
+  const model = /^[a-zA-Z0-9._-]+$/.test(modelName) ? modelName : DEFAULT_MODEL;
 
   return NextResponse.json(
-    { configured: Boolean(process.env.GEMINI_API_KEY), model: safeModel },
+    { configured: Boolean(process.env.GEMINI_API_KEY), model },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
 
 export async function POST(request: NextRequest) {
-  const user = await getAuthenticatedUser();
-  if (!user) {
+  const context = await getAuthenticatedContext();
+  if (!context) {
     return NextResponse.json({ error: "AI Assistant use karne ke liye sign in karo." }, { status: 401 });
   }
 
@@ -117,8 +96,22 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Aakhri message user ka hona chahiye." }, { status: 400 });
   }
 
-  if (!getRateLimit(user.id)) {
-    return NextResponse.json({ error: "Aapke messages bahut fast aa rahe hain. Ek minute baad try karo." }, { status: 429 });
+  const { error: rateLimitError } = await context.supabase
+    .from("ai_request_events")
+    .insert({ user_id: context.user.id });
+
+  if (rateLimitError) {
+    if (rateLimitError.message.includes("AI_RATE_LIMIT_EXCEEDED")) {
+      return NextResponse.json(
+        { error: "Aap ek minute mein 8 AI messages bhej sakte hain. Thodi der baad try karo." },
+        { status: 429 },
+      );
+    }
+
+    return NextResponse.json(
+      { error: "AI request secure karte waqt error aaya. Dobara try karo." },
+      { status: 503 },
+    );
   }
 
   const modelName = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
@@ -167,7 +160,10 @@ export async function POST(request: NextRequest) {
       if (response.status === 429) {
         return NextResponse.json({ error: "Gemini ki request limit abhi full hai. Thodi der baad try karo." }, { status: 429 });
       }
-      return NextResponse.json({ error: "Gemini se reply nahi mila. API key, model access aur Google AI Studio usage check karo." }, { status: 502 });
+      return NextResponse.json(
+        { error: "Gemini se reply nahi mila. API key, model access aur Google AI Studio usage check karo." },
+        { status: 502 },
+      );
     }
 
     const reply = result.candidates?.[0]?.content?.parts

@@ -69,7 +69,7 @@ GitHub Actions runs the same checks for pushes to the active development branch.
 - A dedicated AI Assistant page, app-wide shortcut, authenticated Gemini server route, and session-only chat UI.
 - Gemini uses the server-only `GEMINI_API_KEY` secret; the default model is `gemini-3.1-flash-lite` and can be overridden with `GEMINI_MODEL`.
 - The member must explicitly consent before prompts are sent to Google. Chat history is not saved by FutureNet; only the most recent eight turns are sent per request.
-- The API key is not configured in this repository or Vercel yet, so live AI chat remains disabled until the secret is added.
+- The API key is not configured in this repository or Vercel yet, so live AI chat remains disabled until the secret is added to the Preview environment.
 
 ## Not implemented yet
 
