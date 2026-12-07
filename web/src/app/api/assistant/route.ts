@@ -18,7 +18,7 @@ type GeminiResponse = {
   }>;
 };
 
-const DEFAULT_MODEL = "gemini-3.1-flash-lite";
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const MAX_MESSAGES = 8;
 const MAX_MESSAGE_LENGTH = 1500;
 const MAX_OUTPUT_TOKENS = 600;
