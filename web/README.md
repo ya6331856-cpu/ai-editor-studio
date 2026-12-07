@@ -39,7 +39,7 @@ GitHub Actions runs the same checks for pushes to the active development branch.
 ### Social feed
 - Public text and photo posts are stored in Supabase and shown newest-first.
 - Photo posts accept one JPG, PNG, WebP, or GIF image up to 10 MB, with public read access and owner-folder upload/delete policies.
-- Signed-in users can create posts, appreciate posts, and comment.
+- Signed-in users can create posts, appreciate posts, comment, delete their own posts, and share public post links through the native share sheet or copy-link fallback.
 - Following relationships are protected by RLS.
 - The feed supports For You and Following views and refreshes from Supabase Realtime changes.
 - Notifications are generated for follows, post appreciations, comments, and direct messages.

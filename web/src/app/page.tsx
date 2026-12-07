@@ -18,6 +18,7 @@ export default function HomePage(){
  const [userId,setUserId]=useState(""),[profile,setProfile]=useState<Profile|null>(null),[likes,setLikes]=useState<string[]>([]),[followingIds,setFollowingIds]=useState<string[]>([]),[feedMode,setFeedMode]=useState<"for-you"|"following">("for-you"),[unreadNotifications,setUnreadNotifications]=useState(0);
  const [comments,setComments]=useState<Record<string,Comment[]>>({}),[commentText,setCommentText]=useState<Record<string,string>>({});
  const [openComments,setOpenComments]=useState<string[]>([]),[search,setSearch]=useState(""),[notice,setNotice]=useState("");
+ const [openPostMenu,setOpenPostMenu]=useState<string|null>(null),[deletingPost,setDeletingPost]=useState<string|null>(null);
  const [loading,setLoading]=useState(true),[publishing,setPublishing]=useState(false),[commenting,setCommenting]=useState("");
  const configured=isSupabaseConfigured(),supabase=useMemo(()=>configured?createClient():null,[configured]);
  const loadFeed=useCallback(async()=>{
@@ -121,6 +122,38 @@ export default function HomePage(){
   else{setDraft("");setNotice("Post FutureNet par publish ho gayi.");await loadFeed();}
   setPublishing(false);
  }
+
+ async function sharePost(id:string,content:string){
+  const url=window.location.origin+"/?post="+encodeURIComponent(id);
+  try{
+   if(navigator.share){
+    await navigator.share({title:"FutureNet Social",text:content.slice(0,180),url});
+    setNotice("Share action complete.");
+   }else if(navigator.clipboard?.writeText){
+    await navigator.clipboard.writeText(url);
+    setNotice("Post link copied.");
+   }else setNotice("Is browser mein sharing available nahi hai.");
+  }catch(caught){
+   if(caught instanceof Error&&caught.name==="AbortError")return;
+   setNotice("Post link share nahi ho saka. Dobara try karo.");
+  }
+ }
+ async function deletePost(post:Post){
+  if(!supabase||post.user_id!==userId||deletingPost)return;
+  const confirmed=window.confirm("Delete this post? This cannot be undone.");
+  if(!confirmed)return;
+  setDeletingPost(post.id);setNotice("");
+  const {error}=await supabase.from("posts").delete().eq("id",post.id).eq("user_id",userId);
+  if(error){setNotice("Post delete nahi hui. Dobara try karo.");setDeletingPost(null);return;}
+  setPosts(current=>current.filter(item=>item.id!==post.id));
+  setOpenPostMenu(null);
+  if(post.media_path){
+   const {error:cleanupError}=await supabase.storage.from("post-media").remove([post.media_path]);
+   setNotice(cleanupError?"Post delete ho gayi, lekin photo file cleanup nahi ho saka.":"Post deleted.");
+  }else setNotice("Post deleted.");
+  setDeletingPost(null);
+ }
+
  async function toggleLike(id:string){
   if(!supabase||!userId){setNotice("Appreciate karne ke liye sign in karo.");return;}
   const wasLiked=likes.includes(id);setLikes(old=>wasLiked?old.filter(x=>x!==id):[...old,id]);
@@ -150,11 +183,11 @@ export default function HomePage(){
    {notice&&<p className="inline-notice" role="status">{notice}</p>}<div className="feed-heading"><h2>{feedMode==="following"?"Following":"For you"}</h2><button className="text-button" onClick={()=>{setLoading(true);void loadFeed()}}>Refresh feed ↻</button></div><div className="feed-filter" role="group" aria-label="Choose feed"><button type="button" className={feedMode==="for-you"?"active":""} onClick={()=>setFeedMode("for-you")}>For You</button><button type="button" className={feedMode==="following"?"active":""} onClick={()=>setFeedMode("following")}>Following</button></div>
    <div className="feed-list">{loading?<div className="post card"><p className="post-copy">Loading FutureNet feed…</p></div>:visiblePosts.length===0?<div className="post card empty-feed"><div className="empty-feed-icon">✦</div><h2>{feedMode==="following"?(followingIds.length===0?"You are not following anyone yet":"No posts from followed creators yet"):"Be the first to post."}</h2><p>{feedMode==="following"?"Explore creators and follow them to see their posts here.":"FutureNet ka real feed ready hai. Sign in karke apni pehli post share karo."}</p><Link className="primary-button empty-feed-link" href={feedMode==="following"?"/explore":userId?"/profile/setup":"/login"}>{feedMode==="following"?"Discover creators":userId?"Complete your profile":"Sign in to get started"} ↗</Link></div>:visiblePosts.map(post=>{
     const name=post.profiles?.display_name??"FutureNet member",liked=likes.includes(post.id),likeCount=post.post_likes?.[0]?.count??0,commentCount=post.post_comments?.[0]?.count??0;
-    return <article id={"post-"+post.id} className="post card" key={post.id}><div className="post-header"><div className="avatar violet" style={post.profiles?.avatar_url?{backgroundImage:`url("${post.profiles.avatar_url}")`}:undefined}>{post.profiles?.avatar_url?null:initials(name)}</div><div className="post-author"><strong>{post.profiles?.username?<Link href={`/u/${post.profiles.username}`}>{name}</Link>:name}</strong><span>{post.profiles?.username?"@"+post.profiles.username:"@member"} · {ago(post.created_at)}</span></div><button className="more-button" aria-label="Post options">···</button></div><p className="post-copy">{post.content}</p>{post.media_path&&supabase&&(
+    return <article id={"post-"+post.id} className="post card" key={post.id}><div className="post-header"><div className="avatar violet" style={post.profiles?.avatar_url?{backgroundImage:`url("${post.profiles.avatar_url}")`}:undefined}>{post.profiles?.avatar_url?null:initials(name)}</div><div className="post-author"><strong>{post.profiles?.username?<Link href={`/u/${post.profiles.username}`}>{name}</Link>:name}</strong><span>{post.profiles?.username?"@"+post.profiles.username:"@member"} · {ago(post.created_at)}</span></div>{post.user_id===userId&&<div className="post-menu-wrap"><button type="button" className="more-button" aria-label="Post options" aria-expanded={openPostMenu===post.id} onClick={()=>setOpenPostMenu(openPostMenu===post.id?null:post.id)}>···</button>{openPostMenu===post.id&&<div className="post-menu"><button type="button" onClick={()=>void deletePost(post)} disabled={deletingPost===post.id}>{deletingPost===post.id?"Deleting…":"Delete post"}</button></div>}</div>}</div><p className="post-copy">{post.content}</p>{post.media_path&&supabase&&(
      <div className="post-media">
       <img src={supabase.storage.from("post-media").getPublicUrl(post.media_path).data.publicUrl} alt={`Photo shared by ${name}`} loading="lazy" decoding="async"/>
      </div>
-    )}<div className="post-stats"><span>{formatCount(likeCount)} appreciations</span><span>{formatCount(commentCount)} comments</span></div><div className="post-actions"><button className={liked?"post-action selected":"post-action"} onClick={()=>void toggleLike(post.id)}><span>{liked?"♥":"♡"}</span> Appreciate</button><button className="post-action" onClick={()=>void showComments(post.id)}><span>◯</span> Comment</button><button className="post-action" onClick={()=>setNotice("Post sharing will be added with privacy and link controls.")}><span>↗</span> Share</button></div>
+    )}<div className="post-stats"><span>{formatCount(likeCount)} appreciations</span><span>{formatCount(commentCount)} comments</span></div><div className="post-actions"><button className={liked?"post-action selected":"post-action"} onClick={()=>void toggleLike(post.id)}><span>{liked?"♥":"♡"}</span> Appreciate</button><button className="post-action" onClick={()=>void showComments(post.id)}><span>◯</span> Comment</button><button className="post-action" onClick={()=>void sharePost(post.id,post.content)}><span>↗</span> Share</button></div>
     {openComments.includes(post.id)&&<div className="comments-panel">{(comments[post.id]??[]).map(comment=><div className="comment-row" key={comment.id}><strong>{comment.profiles?.display_name??"Member"}</strong><span>{comment.content}</span></div>)}<div className="comment-compose"><input aria-label="Write a comment" value={commentText[post.id]??""} onChange={e=>setCommentText(old=>({...old,[post.id]:e.target.value.slice(0,1000)}))} placeholder={userId?"Write a comment…":"Sign in to comment"}/><button onClick={()=>void sendComment(post.id)} disabled={commenting===post.id||!(commentText[post.id]??"").trim()}>{commenting===post.id?"…":"Send"}</button></div></div>}</article>;
    })}</div><p className="demo-caption">FutureNet Social · Real text posts, appreciations and comments</p>
   </section>

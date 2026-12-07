@@ -24,7 +24,8 @@ export default function PublicProfilePage(){
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const configured=isSupabaseConfigured(),supabase=useMemo(()=>configured?createClient():null,[configured]);
 
- useEffect(()=>{if(!supabase||!profile||!viewerId||viewerId===profile.id)return;let active=true;const refresh=async()=>{const {data,error}=await supabase.from("follows").select("follower_id").eq("follower_id",viewerId).eq("following_id",profile.id).maybeSingle();if(active&&!error)setIsFollowing(Boolean(data));};const onFocus=()=>void refresh();window.addEventListener("focus",onFocus);document.addEventListener("visibilitychange",onFocus);return()=>{active=false;window.removeEventListener("focus",onFocus);document.removeEventListener("visibilitychange",onFocus);};},[supabase,profile?.id,viewerId]);
+ const profileId=profile?.id;
+ useEffect(()=>{if(!supabase||!profileId||!viewerId||viewerId===profileId)return;let active=true;const refresh=async()=>{const {data,error}=await supabase.from("follows").select("follower_id").eq("follower_id",viewerId).eq("following_id",profileId).maybeSingle();if(active&&!error)setIsFollowing(Boolean(data));};const onFocus=()=>void refresh();window.addEventListener("focus",onFocus);document.addEventListener("visibilitychange",onFocus);return()=>{active=false;window.removeEventListener("focus",onFocus);document.removeEventListener("visibilitychange",onFocus);};},[supabase,profileId,viewerId]);
 
  useEffect(()=>{let active=true;async function load(){
   if(!supabase){setLoading(false);setNotice("Profile service abhi connected nahi hai.");return;}

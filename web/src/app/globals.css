@@ -1355,3 +1355,12 @@ a,button,input,textarea{-webkit-tap-highlight-color:transparent}
  .create-media-preview img{max-height:340px}
  .create-media-preview-footer{align-items:flex-start}
 }
+
+
+/* FutureNet post options */
+.post-menu-wrap{position:relative;margin-left:3px}
+.post-menu-wrap .more-button{margin-left:0}
+.post-menu{position:absolute;z-index:20;top:32px;right:0;min-width:135px;padding:5px;border:1px solid #414141;border-radius:10px;background:#111;box-shadow:0 12px 32px #000b}
+.post-menu button{width:100%;min-height:35px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:#eee;text-align:left;font-size:10px;font-weight:700}
+.post-menu button:hover:not(:disabled){background:#272727}
+.post-menu button:disabled{opacity:.55;cursor:wait}
