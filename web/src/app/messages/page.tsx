@@ -459,12 +459,34 @@ export default function MessagesPage() {
   }
 
   async function reportSelected() {
-    if (!supabase || !selected) return;
-    const details = window.prompt("Report ka reason/details likho (max 2000 characters):");
-    if (details === null) return;
-    const { error } = await supabase.from("user_reports").insert({ reporter_id: userId,
+    if (!supabase || !selected || !userId) return;
+    const reasons = [
+      ["spam", "Spam or unwanted messages"],
+      ["harassment", "Harassment or bullying"],
+      ["hate", "Hate or hateful conduct"],
+      ["violence", "Threats or violent content"],
+      ["sexual_content", "Sexual content"],
+      ["scam", "Scam or fraud"],
+      ["impersonation", "Impersonation"],
+      ["other", "Something else"],
+    ] as const;
+    const reasonChoice = window.prompt(
+      "Report reason choose karo:\n" + reasons.map(([value, label], index) => (index + 1) + ". " + label).join("\n") + "\n\n1-" + reasons.length + " mein se number likho:"
+    );
+    if (reasonChoice === null) return;
+    const reasonIndex = Number(reasonChoice.trim()) - 1;
+    if (!Number.isInteger(reasonIndex) || reasonIndex < 0 || reasonIndex >= reasons.length) {
+      setNotice("Valid report reason select nahi hua.");
+      return;
+    }
+    const details = window.prompt("Extra details (optional, max 2000 characters):") ?? "";
+    const { error } = await supabase.from("user_reports").insert({
+      reporter_id: userId,
       target_user_id: selected.kind === "direct" ? selected.person.id : null,
-      conversation_id: selected.id, reason: "other", details: details.slice(0, 2000) });
+      conversation_id: selected.id,
+      reason: reasons[reasonIndex][0],
+      details: details.slice(0, 2000),
+    });
     setNotice(error ? "Report submit nahi hui. Dobara try karo." : "Report submit ho gayi. Thank you.");
   }
 
