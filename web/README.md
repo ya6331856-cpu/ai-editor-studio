@@ -37,7 +37,8 @@ GitHub Actions runs the same checks for pushes to the active development branch.
 - Avatar uploads and deletes are restricted to the authenticated user's own UUID folder.
 
 ### Social feed
-- Public text posts are stored in Supabase and shown newest-first.
+- Public text and photo posts are stored in Supabase and shown newest-first.
+- Photo posts accept one JPG, PNG, WebP, or GIF image up to 10 MB, with public read access and owner-folder upload/delete policies.
 - Signed-in users can create posts, appreciate posts, and comment.
 - Following relationships are protected by RLS.
 - The feed supports For You and Following views and refreshes from Supabase Realtime changes.
@@ -70,7 +71,7 @@ GitHub Actions runs the same checks for pushes to the active development branch.
 
 ## Not implemented yet
 
-- Photo/video publishing in the main feed.
+- Video publishing in the main feed.
 - AI chat, AI-generated content, or AI-managed workflows.
 - Push notifications.
 - Voice/video calls and live streaming.

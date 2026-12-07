@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -6,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
 type Profile = { id:string; username:string|null; display_name:string; bio:string; avatar_url:string|null; website_url:string|null };
-type Post = { id:string; content:string; created_at:string; post_likes:{count:number}[]; post_comments:{count:number}[] };
+type Post = { id:string; content:string; media_path:string|null; media_mime_type:string|null; created_at:string; post_likes:{count:number}[]; post_comments:{count:number}[] };
 type Connection = { id:string; username:string|null; display_name:string; avatar_url:string|null };
 type FollowRow = { profiles:Connection|null };
 
@@ -37,7 +38,7 @@ export default function PublicProfilePage(){
   if(!found){setProfile(null);setLoading(false);return;}
   setProfile(found as Profile);
   const [postResult,followerResult,followingResult]=await Promise.all([
-   supabase.from("posts").select("id,content,created_at,post_likes(count),post_comments(count)",{count:"exact"}).eq("user_id",found.id).order("created_at",{ascending:false}).limit(50),
+   supabase.from("posts").select("id,content,media_path,media_mime_type,created_at,post_likes(count),post_comments(count)",{count:"exact"}).eq("user_id",found.id).order("created_at",{ascending:false}).limit(50),
    supabase.from("follows").select("follower_id",{count:"exact",head:true}).eq("following_id",found.id),
    supabase.from("follows").select("following_id",{count:"exact",head:true}).eq("follower_id",found.id)
   ]);
@@ -101,7 +102,11 @@ export default function PublicProfilePage(){
    </section>
    {listType&&<section className="connections-panel" aria-label={listType}><div className="connections-heading"><h2>{listType==="followers"?"Followers":"Following"}</h2><button type="button" onClick={()=>setListType(null)} aria-label="Close list">×</button></div>{listLoading?<p className="connections-empty">Loading…</p>:connections.length===0?<p className="connections-empty">Abhi yahan koi nahi hai.</p>:connections.map(person=><Link className="connection-row" href={person.username? `/u/${person.username}` : "#"} key={person.id} onClick={()=>setListType(null)}><div className="connection-avatar" style={person.avatar_url?{backgroundImage:`url("${person.avatar_url}")`}:undefined}>{person.avatar_url?null:initials(person.display_name)}</div><div><strong>{person.display_name}</strong><span>@{person.username??"member"}</span></div><span className="connection-arrow">↗</span></Link>)}</section>}
    <section className="public-profile-posts"><div className="feed-heading"><h2>Posts</h2><span>Latest from @{profile.username}</span></div>
-    {posts.length===0?<div className="post card empty-feed"><div className="empty-feed-icon">✦</div><h2>No posts yet.</h2><p>Jab yahan posts share hongi, sab yahin dikhenगी.</p></div>:posts.map(post=><article className="post card public-user-post" key={post.id}><div className="post-header"><div className="avatar violet" style={profile.avatar_url?{backgroundImage:`url("${profile.avatar_url}")`}:undefined}>{profile.avatar_url?null:initials(profile.display_name)}</div><div className="post-author"><strong>{profile.display_name}</strong><span>@{profile.username} · {timeAgo(post.created_at)}</span></div></div><p className="post-copy">{post.content}</p><div className="post-stats"><span>{post.post_likes?.[0]?.count??0} appreciations</span><span>{post.post_comments?.[0]?.count??0} comments</span></div></article>)}
+    {posts.length===0?<div className="post card empty-feed"><div className="empty-feed-icon">✦</div><h2>No posts yet.</h2><p>Jab yahan posts share hongi, sab yahin dikhenगी.</p></div>:posts.map(post=><article className="post card public-user-post" key={post.id}><div className="post-header"><div className="avatar violet" style={profile.avatar_url?{backgroundImage:`url("${profile.avatar_url}")`}:undefined}>{profile.avatar_url?null:initials(profile.display_name)}</div><div className="post-author"><strong>{profile.display_name}</strong><span>@{profile.username} · {timeAgo(post.created_at)}</span></div></div><p className="post-copy">{post.content}</p>{post.media_path&&supabase&&(
+      <div className="post-media">
+       <img src={supabase.storage.from("post-media").getPublicUrl(post.media_path).data.publicUrl} alt={`Photo shared by ${profile.display_name}`} loading="lazy" decoding="async"/>
+      </div>
+     )}<div className="post-stats"><span>{post.post_likes?.[0]?.count??0} appreciations</span><span>{post.post_comments?.[0]?.count??0} comments</span></div></article>)}
    </section>
    <p className="public-profile-footer">FutureNet Social · A better space to be social.</p>
   </div>
