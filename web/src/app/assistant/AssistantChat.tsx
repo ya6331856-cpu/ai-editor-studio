@@ -131,7 +131,7 @@ export default function AssistantChat() {
           <input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} />
           <span>
             I agree to send my message and recent chat context to Google Gemini for a reply.
-            On Google's free tier, submitted content may be used to improve Google products.
+            On Google&apos;s free tier, submitted content may be used to improve Google products.
             I will not share passwords, OTPs, payment details, or private information.
           </span>
         </label>
