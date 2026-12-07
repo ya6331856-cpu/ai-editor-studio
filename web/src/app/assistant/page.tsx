@@ -1,6 +1,10 @@
-"use client";
-
+import type { Metadata } from "next";
 import Link from "next/link";
+
+export const metadata: Metadata = {
+  title: "FutureNet AI Assistant | FutureNet Social",
+  description: "Meet the planned FutureNet AI companion for content creation, creator insights, planning, and safer workflows.",
+};
 import styles from "./assistant.module.css";
 
 const capabilities = [
@@ -105,7 +109,7 @@ export default function AssistantPage() {
         <section className={styles.connectionNote}>
           <div className={styles.noteIcon}>⌁</div>
           <div>
-            <h2>Why can't I chat with it yet?</h2>
+            <h2>Why is AI chat not available yet?</h2>
             <p>
               The AI provider and secure server-side connection have not been configured.
               This page is the product foundation, not a live AI chat. No message is being sent

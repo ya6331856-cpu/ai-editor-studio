@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import AssistantShortcut from "./assistant/AssistantShortcut";
 
 const siteTitle = "FutureNet Social — Your world, connected";
 const siteDescription =
@@ -34,7 +35,7 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>{children}<AssistantShortcut /></body>
     </html>
   );
 }
