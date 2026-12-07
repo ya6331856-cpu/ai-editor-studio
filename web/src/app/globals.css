@@ -1218,3 +1218,61 @@ a,button,input,textarea{-webkit-tap-highlight-color:transparent}
  .chat-header>button:not(.mobile-inbox-back){padding:0 5px;font-size:7px}
  .message-composer button{font-size:8px}
 }
+
+
+/* FutureNet notifications — monochrome activity center */
+.notifications-page{min-height:100dvh;padding:18px clamp(14px,4vw,48px) 50px;background:#050505;color:#f5f5f5}
+.notifications-page>header{width:min(1120px,100%);height:58px;margin:0 auto 28px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #242424}
+.notifications-page>header a{color:#bbb;font-size:11px;text-decoration:none;transition:color .18s}
+.notifications-page>header a:hover{color:#fff}
+.notifications-page>header .brand{color:#fff;font-size:16px;font-weight:750;letter-spacing:-.5px}
+.notifications-page>header .brand b{color:#888}
+.notifications-content{width:min(820px,100%);margin:0 auto}
+.notifications-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:28px 0 22px;padding-bottom:20px;border-bottom:1px solid #292929}
+.notifications-heading .eyebrow{color:#888;font-size:9px;font-weight:800;letter-spacing:2px}
+.notifications-heading h1{margin:7px 0 0;color:#fff;font-size:clamp(28px,5vw,40px);font-weight:750;letter-spacing:-1.5px}
+.notifications-heading-actions{display:flex;align-items:center;gap:12px;color:#999;font-size:10px}
+.notifications-refresh,.notification-item>button{min-height:34px;padding:0 12px;border:1px solid #393939;border-radius:9px;background:#141414;color:#eee;font-size:10px;font-weight:650;transition:background .18s,border-color .18s}
+.notifications-refresh:hover,.notification-item>button:hover{border-color:#666;background:#222}
+.notifications-refresh:disabled{opacity:.5;cursor:not-allowed}
+.notifications-list{overflow:hidden;border:1px solid #292929;border-radius:16px;background:#0b0b0b}
+.notification-item{display:flex;align-items:center;gap:12px;min-height:84px;padding:13px 15px;border-bottom:1px solid #222;transition:background .18s}
+.notification-item:last-child{border-bottom:0}
+.notification-item:hover{background:#111}
+.notification-item.unread{background:linear-gradient(100deg,#171717 0%,#0d0d0d 72%)}
+.notification-main{min-width:0;flex:1;display:flex;align-items:center;gap:13px;color:#ddd;text-decoration:none}
+.notification-avatar{flex:none;width:42px;height:42px;display:grid;place-items:center;border:1px solid #444;border-radius:14px;background:linear-gradient(145deg,#242424,#101010);color:#fff;font-size:14px;font-weight:750}
+.notification-copy{min-width:0;color:#aaa;font-size:11px;line-height:1.65}
+.notification-copy strong{color:#f4f4f4;font-weight:750}
+.notification-copy small{display:block;margin-top:3px;color:#777;font-size:9px}
+.notification-dot{flex:none;width:7px;height:7px;border-radius:50%;background:#eee;box-shadow:0 0 0 4px #fff0}
+.notification-item>button{min-height:29px;padding:0 9px;font-size:9px}
+.notifications-muted{padding:35px 16px;color:#888;font-size:11px;text-align:center}
+.notifications-notice{margin:0 0 14px;padding:11px 13px;border:1px solid #454545;border-radius:10px;background:#111;color:#ddd;font-size:10px;line-height:1.6}
+.notifications-empty{width:min(600px,100%);margin:clamp(70px,15vh,140px) auto;padding:38px 22px;border:1px solid #292929;border-radius:18px;background:radial-gradient(ellipse at 50% 0%,#171717,#090909 70%);text-align:center}
+.notifications-empty h1,.notifications-empty h2{margin:0 0 10px;color:#fff;font-size:clamp(23px,4vw,32px);letter-spacing:-1px}
+.notifications-empty p{margin:0;color:#999;font-size:11px;line-height:1.8}
+.notifications-empty>a{display:inline-flex;align-items:center;justify-content:center;min-height:38px;margin-top:17px;padding:0 14px;border:1px solid #eee;border-radius:9px;background:#eee;color:#050505;font-size:10px;font-weight:800;text-decoration:none}
+.notifications-content>.notifications-refresh{display:block;margin:13px auto 0}
+@media(max-width:600px){
+ .notifications-page{padding:8px 11px calc(30px + env(safe-area-inset-bottom))}
+ .notifications-page>header{height:50px;margin-bottom:18px}
+ .notifications-page>header .brand{font-size:14px}
+ .notifications-heading{align-items:flex-start;margin:20px 0 16px;padding-bottom:15px}
+ .notifications-heading h1{font-size:29px}
+ .notifications-heading-actions{align-items:flex-end;flex-direction:column;gap:7px;padding-top:9px}
+ .notifications-refresh{min-height:31px;padding:0 9px;font-size:9px}
+ .notifications-list{border-radius:13px}
+ .notification-item{min-height:76px;gap:8px;padding:11px 9px}
+ .notification-main{gap:9px}
+ .notification-avatar{width:37px;height:37px;border-radius:12px;font-size:12px}
+ .notification-copy{font-size:10px;line-height:1.55}
+ .notification-copy small{font-size:8px}
+ .notification-item>button{padding:0 7px;font-size:8px}
+ .notifications-empty{margin:clamp(55px,12vh,100px) auto;padding:30px 16px}
+}
+@media(max-width:360px){
+ .notification-item{gap:6px;padding-inline:7px}
+ .notification-main{gap:7px}
+ .notification-item>button{padding:0 5px}
+}
