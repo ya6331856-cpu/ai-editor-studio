@@ -70,7 +70,7 @@ GitHub Actions runs the same checks for pushes to the active development branch.
 - Gemini uses the server-only `GEMINI_API_KEY` secret; the default model is `gemini-3.5-flash-lite` and can be overridden with `GEMINI_MODEL`.
 - Current Google pricing lists free input/output tokens for this model (subject to free-tier quotas); paid Standard rates are $0.30 per million input tokens and $2.50 per million output tokens. Google says free-tier content may be used to improve its products; paid-tier content is not.
 - The member must explicitly consent before prompts are sent to Google. Chat history is not saved by FutureNet; only the most recent eight turns are sent per request.
-- The API key is not configured in this repository or Vercel yet, so live AI chat remains disabled until the secret is added to the Preview environment.
+- The API key is not configured in this repository or Vercel yet, so live AI chat remains disabled until the secret is added to the Preview environment. The assistant page links to Google's current pricing and shows the default model's Standard paid rate.
 
 ## Not implemented yet
 

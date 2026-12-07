@@ -161,9 +161,17 @@ export default function AssistantChat() {
       </form>
 
       {notice && <p className={styles.chatNotice} role="alert">{notice}</p>}
-      <p className={styles.chatPrivacy}>
-        Gemini receives the text you submit. FutureNet does not store this chat. Do not send sensitive or confidential information.
-      </p>
+      <div className={styles.chatPrivacy}>
+        <p>
+          Model: <strong>{status?.model ?? "Checking…"}</strong>. FutureNet does not store this chat.
+          The Gemini free tier has quota limits and may use submitted content to improve Google products.
+          Paid-tier requests may incur charges on the Google project connected to this key.
+        </p>
+        {status?.model === "gemini-3.5-flash-lite" && (
+          <p>Current Standard paid rate: $0.30 per 1M input tokens and $2.50 per 1M output tokens.</p>
+        )}
+        <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noreferrer">Check current Google AI pricing ↗</a>
+      </div>
     </section>
   );
 }
