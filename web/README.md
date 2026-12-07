@@ -64,6 +64,11 @@ GitHub Actions runs the same checks for pushes to the active development branch.
 - Content calendar for planning posts and tracking planned/completed/cancelled ideas.
 - Calendar entries are planning records only; they do not automatically schedule or publish posts.
 
+### Mobile install and web security
+- Web app manifest, FutureNet icon, and Apple touch icon for mobile home-screen installation.
+- Security headers for MIME sniffing, framing, referrer leakage, HSTS, and same-origin camera/microphone permissions.
+- Robots rules keep API and signed-in account routes out of search indexing while leaving public discovery/profile pages crawlable.
+
 ### Settings and AI entry point
 - Account settings hub with signed-in account status, profile editing, privacy and terms links, and sign out.
 - A dedicated AI Assistant page, app-wide shortcut, authenticated Gemini server route, and session-only chat UI.
@@ -75,6 +80,7 @@ GitHub Actions runs the same checks for pushes to the active development branch.
 ## Not implemented yet
 
 - Video publishing in the main feed.
+- Offline caching/service worker support; the current PWA work provides install metadata and icons, not offline mode.
 - AI-generated content or AI-managed account workflows. The text-chat route is prepared but remains offline until the Gemini secret is configured.
 - Push notifications.
 - Voice/video calls and live streaming.

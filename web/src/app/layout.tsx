@@ -10,6 +10,11 @@ export const metadata: Metadata = {
   title: siteTitle,
   description: siteDescription,
   applicationName: "FutureNet Social",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "FutureNet",
+  },
   openGraph: {
     type: "website",
     siteName: "FutureNet Social",
