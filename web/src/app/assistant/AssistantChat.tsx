@@ -1,0 +1,169 @@
+"use client";
+
+import { FormEvent, useEffect, useRef, useState } from "react";
+import styles from "./assistant.module.css";
+
+type ChatMessage = {
+  role: "user" | "model";
+  text: string;
+};
+
+type AssistantStatus = {
+  configured: boolean;
+  model: string;
+};
+
+export default function AssistantChat() {
+  const [status, setStatus] = useState<AssistantStatus | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [draft, setDraft] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [notice, setNotice] = useState("");
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    fetch("/api/assistant", { method: "GET", cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Status unavailable");
+        return await response.json() as AssistantStatus;
+      })
+      .then((value) => {
+        if (active) setStatus(value);
+      })
+      .catch(() => {
+        if (active) setStatus({ configured: false, model: "Gemini" });
+      });
+
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
+  }, [messages, sending]);
+
+  async function sendMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const text = draft.trim();
+    if (!text || !status?.configured || sending) return;
+
+    if (!consent) {
+      setNotice("Pehle Google Gemini ko message bhejne ki permission do.");
+      return;
+    }
+
+    const nextMessages: ChatMessage[] = [...messages, { role: "user", text }];
+    setMessages(nextMessages);
+    setDraft("");
+    setNotice("");
+    setSending(true);
+
+    try {
+      const response = await fetch("/api/assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          consent: true,
+          messages: nextMessages.slice(-8),
+        }),
+      });
+
+      const payload = await response.json() as { reply?: string; error?: string };
+      if (!response.ok || !payload.reply) {
+        throw new Error(payload.error || "AI response abhi nahi mil saka.");
+      }
+
+      setMessages(current => [...current, { role: "model", text: payload.reply! }]);
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : "Network issue. Dobara try karo.";
+      setNotice(message);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  const canSend = Boolean(status?.configured && consent && draft.trim() && !sending);
+
+  return (
+    <section className={styles.chatSection} aria-labelledby="assistant-chat-title">
+      <div className={styles.chatHeading}>
+        <div>
+          <span className={styles.eyebrow}>PRIVATE SESSION · NOT SAVED</span>
+          <h2 id="assistant-chat-title">Talk to your AI companion</h2>
+          <p>Messages stay in this browser session and are not saved to FutureNet.</p>
+        </div>
+        <span className={status?.configured ? styles.liveBadge : styles.offlineBadge}>
+          <i /> {status === null ? "Checking…" : status.configured ? "Connected" : "Not connected"}
+        </span>
+      </div>
+
+      <div className={styles.chatWindow} ref={listRef} aria-live="polite">
+        {messages.length === 0 ? (
+          <div className={styles.chatWelcome}>
+            <span aria-hidden="true">✦</span>
+            <strong>What are you working on?</strong>
+            <p>Ask for ideas, writing help, explanations, or a practical next step.</p>
+          </div>
+        ) : messages.map((message, index) => (
+          <div className={message.role === "user" ? styles.userMessage : styles.aiMessage} key={index}>
+            <span>{message.role === "user" ? "YOU" : "FUTURENET AI"}</span>
+            <p>{message.text}</p>
+          </div>
+        ))}
+        {sending && (
+          <div className={styles.aiMessage}>
+            <span>FUTURENET AI</span>
+            <p className={styles.thinking}>Thinking…</p>
+          </div>
+        )}
+      </div>
+
+      {!status?.configured && (
+        <div className={styles.chatUnavailable} role="status">
+          Gemini API key is not configured on the server yet. Chat will unlock after the secret is added to Vercel.
+        </div>
+      )}
+
+      <form className={styles.chatForm} onSubmit={sendMessage}>
+        <label className={styles.consentRow}>
+          <input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} />
+          <span>
+            I agree to send my message and recent chat context to Google Gemini for a reply.
+            On Google's free tier, submitted content may be used to improve Google products.
+            I will not share passwords, OTPs, payment details, or private information.
+          </span>
+        </label>
+        <div className={styles.chatInputRow}>
+          <label className={styles.srOnly} htmlFor="assistant-message">Message your AI companion</label>
+          <textarea
+            id="assistant-message"
+            value={draft}
+            onChange={event => setDraft(event.target.value.slice(0, 1500))}
+            maxLength={1500}
+            rows={2}
+            placeholder={status?.configured ? "Write your message…" : "Gemini connection is not set up yet"}
+            disabled={!status?.configured || sending}
+          />
+          <button type="submit" disabled={!canSend}>
+            {sending ? "Sending…" : "Send ↗"}
+          </button>
+        </div>
+        <div className={styles.chatFormFooter}>
+          <span>{draft.length}/1500 characters · Last 8 messages maximum</span>
+          {messages.length > 0 && (
+            <button type="button" onClick={() => { setMessages([]); setNotice(""); }}>
+              Clear session
+            </button>
+          )}
+        </div>
+      </form>
+
+      {notice && <p className={styles.chatNotice} role="alert">{notice}</p>}
+      <p className={styles.chatPrivacy}>
+        Gemini receives the text you submit. FutureNet does not store this chat. Do not send sensitive or confidential information.
+      </p>
+    </section>
+  );
+}

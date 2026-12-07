@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import AssistantChat from "./AssistantChat";
 
 export const metadata: Metadata = {
   title: "FutureNet AI Assistant | FutureNet Social",
@@ -56,7 +57,7 @@ export default function AssistantPage() {
             </p>
             <div className={styles.status} role="status">
               <span className={styles.statusDot} />
-              AI connection is not enabled yet
+              AI connection status is shown below
             </div>
           </div>
           <div className={styles.orb} aria-hidden="true">
@@ -65,6 +66,8 @@ export default function AssistantPage() {
             <i className={styles.orbitTwo} />
           </div>
         </section>
+
+        <AssistantChat />
 
         <section className={styles.section}>
           <div className={styles.sectionHeading}>

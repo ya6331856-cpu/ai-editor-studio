@@ -66,13 +66,15 @@ GitHub Actions runs the same checks for pushes to the active development branch.
 
 ### Settings and AI entry point
 - Account settings hub with signed-in account status, profile editing, privacy and terms links, and sign out.
-- A dedicated AI Assistant foundation page and app-wide shortcut.
-- Assistant capabilities are labelled as planned. No AI model/provider is connected and no prompt is sent to an AI service yet.
+- A dedicated AI Assistant page, app-wide shortcut, authenticated Gemini server route, and session-only chat UI.
+- Gemini uses the server-only `GEMINI_API_KEY` secret; the default model is `gemini-3.1-flash-lite` and can be overridden with `GEMINI_MODEL`.
+- The member must explicitly consent before prompts are sent to Google. Chat history is not saved by FutureNet; only the most recent eight turns are sent per request.
+- The API key is not configured in this repository or Vercel yet, so live AI chat remains disabled until the secret is added.
 
 ## Not implemented yet
 
 - Video publishing in the main feed.
-- AI chat, AI-generated content, or AI-managed workflows.
+- AI-generated content or AI-managed account workflows. The text-chat route is prepared but remains offline until the Gemini secret is configured.
 - Push notifications.
 - Voice/video calls and live streaming.
 - Creator earnings, subscriptions, gifts, brand deals, and payouts.
@@ -92,6 +94,7 @@ Do not present these items as working features until their integrations and end-
 - Reports can be submitted, but no staffed moderation workflow is claimed until an admin review system exists.
 - Do not promise creator earnings or add paid third-party services without explicit approval.
 - Keep uploads size-limited and validate MIME types; video delivery should use a dedicated streaming service only after its cost and security model are approved.
+- Gemini API calls require signed-in users, explicit user consent, short chat context, bounded output tokens, and server-side secrets. The current in-memory request throttle is best-effort only; add a shared rate limiter before opening AI access to wider traffic.
 
 ## Environment setup
 
