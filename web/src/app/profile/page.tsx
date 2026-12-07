@@ -36,6 +36,7 @@ export default function ProfileHubPage(){
    <Link className="profile-hub-tile" href="/profile/setup"><span>◉</span><strong>Personal details</strong><p>Update your name, username, photo, bio and website.</p><b>Manage profile ↗</b></Link>
    <Link className="profile-hub-tile" href="/creator-studio"><span>▣</span><strong>Creator Studio</strong><p>Track your real post and audience numbers in one place.</p><b>Open studio ↗</b></Link>
    <Link className="profile-hub-tile" href={publicUrl}><span>↗</span><strong>Public profile</strong><p>See how your profile appears to other members.</p><b>Preview profile ↗</b></Link>
+   <Link className="profile-hub-tile" href="/settings"><span>⚙</span><strong>Settings</strong><p>Manage account access and review privacy information.</p><b>Open settings ↗</b></Link>
   </section><p className="profile-hub-footer">FutureNet Social · Your identity, your control.</p>
  </main>;
 }
