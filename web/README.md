@@ -1,6 +1,6 @@
 # FutureNet Social — Web foundation
 
-This folder contains the first web-first FutureNet Social application.
+FutureNet Social is a mobile-first social platform foundation under FutureNet Labs. The current product is being built as a modular web app first, with Android-friendly layouts and a path to native capabilities later.
 
 ## Run locally
 
@@ -25,78 +25,88 @@ npm test
 npm run build
 ```
 
-## Current stage: interactive UI preview
+GitHub Actions runs the same checks for pushes to the active development branch.
 
-- Responsive desktop sidebar and mobile bottom navigation
-- Five primary destinations: Home, Explore, Create, Messages, Profile
-- Supabase Auth foundation with email/password signup, six-digit OTP verification UI, sign-in, and password recovery
-- Secure `profiles` table with auto-created profile rows, public profile reads, and owner-only updates protected by RLS
-- New-user profile setup screen for display name, unique username, and short bio
-- Demo feed, local-only text composer, and appreciation toggle
-- Preview search for sample discovery topics
-- Entry points for the planned AI assistant and Creator Studio
+## Implemented
 
-## Not connected yet
+### Account and identity
+- Supabase Auth foundation for email/password sign-up and sign-in, six-digit email OTP confirmation, password recovery, and session handling.
+- Profile rows are created for new users.
+- Public profile reads and owner-only profile updates are protected by Row Level Security (RLS).
+- Profile setup supports display name, unique username, bio, website, and JPG/PNG/WebP avatar upload up to 2 MB.
+- Avatar uploads and deletes are restricted to the authenticated user's own UUID folder.
 
-Real social posts and feed persistence, photo/video uploads, notifications, AI execution, creator earnings, and payments are not implemented yet. The profile schema is live in the FutureNet Supabase project; profile onboarding is implemented in this branch and still needs an end-to-end signup test. Sample content and interactions stay in the browser preview and do not publish to a real social network.
+### Social feed
+- Public text posts are stored in Supabase and shown newest-first.
+- Signed-in users can create posts, appreciate posts, and comment.
+- Following relationships are protected by RLS.
+- The feed supports For You and Following views and refreshes from Supabase Realtime changes.
+- Notifications are generated for follows, post appreciations, comments, and direct messages.
 
-## Product and safety principles
+### Messages
+- Direct and group conversations with text messages.
+- Group admin controls: add/remove members, rename groups, transfer admin, and leave groups.
+- Read receipts, typing indicators, and active status in the open conversation.
+- Voice notes with upload limits and private Storage access.
+- Private image/document attachments with signed URLs and membership checks.
+- Blocking prevents direct contact across a blocked relationship.
+- Users can submit reports about users, messages, and conversations.
 
-- Keep the experience mobile-first and data-efficient.
-- AI suggestions must be reviewable; public actions require user authorization.
+### Notifications
+- Follow, appreciation, comment, and direct-message activity.
+- Read/unread status, mark-all-read, and private Realtime updates.
+- In-app notifications only; mobile push notifications are not connected.
+
+### Creator Studio
+- Real counts for published posts, followers, following, appreciations, and comments.
+- A 28-day follower-growth view and top posts among the latest 20 posts.
+- Content calendar for planning posts and tracking planned/completed/cancelled ideas.
+- Calendar entries are planning records only; they do not automatically schedule or publish posts.
+
+### Settings and AI entry point
+- Account settings hub with signed-in account status, profile editing, privacy and terms links, and sign out.
+- A dedicated AI Assistant foundation page and app-wide shortcut.
+- Assistant capabilities are labelled as planned. No AI model/provider is connected and no prompt is sent to an AI service yet.
+
+## Not implemented yet
+
+- Photo/video publishing in the main feed.
+- AI chat, AI-generated content, or AI-managed workflows.
+- Push notifications.
+- Voice/video calls and live streaming.
+- Creator earnings, subscriptions, gifts, brand deals, and payouts.
+- Admin moderation dashboard and report triage.
+- End-to-end encryption for messages.
+- Automated post scheduling and publishing.
+
+Do not present these items as working features until their integrations and end-to-end tests are complete.
+
+## Security and product principles
+
+- Keep user data access protected by database RLS and Storage policies.
+- Never expose Supabase service-role or secret keys in browser code or any `NEXT_PUBLIC_*` variable.
 - Never ask users to share passwords, OTPs, UPI PINs, or banking credentials with the assistant.
-- Do not promise creator earnings.
-- Do not add paid services without explicit approval.
+- AI-generated suggestions must be reviewable. Publishing, sending, and financial actions require explicit user authorization.
+- Private chat content must not be analysed by AI without permission.
+- Reports can be submitted, but no staffed moderation workflow is claimed until an admin review system exists.
+- Do not promise creator earnings or add paid third-party services without explicit approval.
+- Keep uploads size-limited and validate MIME types; video delivery should use a dedicated streaming service only after its cost and security model are approved.
 
-## Account setup (requires a FutureNet Supabase project)
+## Environment setup
 
-The email/password signup, six-digit OTP verification UI, sign-in, session refresh, and password recovery routes are prepared for the dedicated FutureNet Supabase project. OTP email delivery depends on the project email template/SMTP configuration and has not been end-to-end verified.
+Create `.env.local` inside `web/` using the variable names from `.env.example`:
 
-1. Create a Supabase project for FutureNet Social.
-2. In the project settings, add the Project URL and Publishable key to `web/.env.local` using the names in `.env.example`.
-3. In Supabase Auth URL Configuration, set the Site URL to your deployed web origin and add `<origin>/auth/callback` to the redirect allow list.
-4. Keep email confirmation enabled. The current signup UI expects a six-digit signup OTP; configure and test the confirmation email delivery before inviting users. Never share passwords, OTPs, or secret keys in chat or source control.
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 
-Only the Supabase publishable key belongs in the `NEXT_PUBLIC_` variable. Never place a service-role or secret key in frontend code or a `NEXT_PUBLIC_` variable.
+Only the Supabase publishable key belongs in a `NEXT_PUBLIC_` variable. Never put a service-role or secret API key in frontend code, GitHub, or chat.
 
-The public account launch should wait until FutureNet Terms and Privacy Policy are reviewed and published. The current login screen is a pre-launch setup screen.
+In Supabase Auth URL Configuration, set the Site URL to the deployed web origin and add `<origin>/auth/callback` to the redirect allow list. Email OTP delivery depends on the project's email template/SMTP configuration and must be tested before inviting public users.
 
+## Development and release status
 
-## Live posts and feed foundation
-
-- Public text posts are stored in Supabase `public.posts` and displayed newest-first.
-- Authenticated users can create, update, and delete only their own posts (database RLS).
-- Appreciations use a unique user/post pair, preventing duplicate likes.
-- Comments are stored in `public.post_comments`; users can add and manage only their own comments.
-- Public feed reads include profile names and aggregate like/comment counts.
-- Photo/video uploads, post sharing, moderation tools, and realtime feed updates are not included in this stage.
-
-
-## Public profiles and follow system
-
-- Public profile pages use `/u/[username]`.
-- A profile page displays the member's bio, public posts, follower count, and following count.
-- Signed-in members can follow and unfollow other members; self-follow is blocked.
-- Follow relationships are protected by Supabase Row Level Security.
-- Profile editing remains available at `/profile/setup`.
-
-
-## Profile photos and connection lists
-
-- Members can update their display name, username, bio, website, and profile photo.
-- Avatar images are limited to JPG, PNG, or WebP and 2 MB.
-- Public avatar files are stored in the `avatars` bucket; uploads and deletes are restricted to the signed-in user's own UUID folder.
-- Profile pages display clickable Followers and Following lists.
-- The profile editor uploads a new photo before updating the profile and attempts to clean up the previous owned avatar.
-
-
-## Private direct messaging foundation
-
-- Authenticated members can start one-to-one text conversations by searching public member names or usernames.
-- Conversation membership and message reads/sends are protected by Row Level Security; messages are visible only to conversation participants.
-- New messages stream into the open conversation using Supabase Realtime Postgres Changes.
-- The participant read timestamp is updated when a conversation is opened.
-- Direct-message channels use private Supabase Realtime authorization; only conversation members can join the `dm:<conversation-id>` topic.
-- Realtime Presence shows whether the other participant is currently active in the open chat; it is not a global online indicator.
-- Realtime Broadcast sends a lightweight typing indicator. Typing state is not stored as a message or persisted in the database.
-- Voice notes, attachments, calls, group chats, blocking/reporting, and end-to-end encryption are not implemented yet.
+- Active development branch: `futurenet/stage-1-web-foundation`.
+- Changes on this branch have not been merged into `main`.
+- A successful production deployment has not been completed.
+- Batch changes and finish the milestone checks before attempting one Vercel preview deployment.
+- Do not deploy to production or merge the branch without explicit approval.
