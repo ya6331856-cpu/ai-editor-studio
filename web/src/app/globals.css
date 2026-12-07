@@ -1276,3 +1276,53 @@ a,button,input,textarea{-webkit-tap-highlight-color:transparent}
  .notification-main{gap:7px}
  .notification-item>button{padding:0 5px}
 }
+
+
+/* FutureNet Settings — monochrome account center */
+.settings-page{min-height:100dvh;padding:18px clamp(14px,4vw,48px) 52px;background:#050505;color:#f5f5f5}
+.settings-top{width:min(1120px,100%);height:58px;margin:0 auto 28px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #242424}
+.settings-top a{color:#bbb;font-size:11px;text-decoration:none;transition:color .18s}
+.settings-top a:hover{color:#fff}
+.settings-top .brand{display:flex;align-items:center;gap:9px;color:#fff;font-size:16px;font-weight:750;letter-spacing:-.5px}
+.settings-top .brand b{color:#888}
+.settings-top .brand-mark{display:grid;place-items:center;width:33px;height:33px;border:1px solid #555;border-radius:10px;background:#171717;color:#fff}
+.settings-content{width:min(760px,100%);margin:0 auto}
+.settings-heading{margin:28px 0 24px;padding-bottom:21px;border-bottom:1px solid #292929}
+.settings-eyebrow{color:#888;font-size:9px;font-weight:800;letter-spacing:2px}
+.settings-heading h1{margin:7px 0 5px;color:#fff;font-size:clamp(30px,5vw,42px);font-weight:760;letter-spacing:-1.6px}
+.settings-heading>p{margin:0;color:#999;font-size:11px;line-height:1.7}
+.settings-section{overflow:hidden;margin:0 0 14px;border:1px solid #292929;border-radius:15px;background:linear-gradient(145deg,#101010,#090909)}
+.settings-section-heading{display:flex;align-items:center;gap:12px;padding:17px 17px 14px}
+.settings-icon{flex:none;display:grid;place-items:center;width:38px;height:38px;border:1px solid #3a3a3a;border-radius:12px;background:#191919;color:#eee;font-size:16px}
+.settings-section-heading h2{margin:0;color:#f5f5f5;font-size:13px;font-weight:750}
+.settings-section-heading p{margin:4px 0 0;color:#888;font-size:9px;line-height:1.5}
+.settings-row{min-height:66px;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 17px;border-top:1px solid #242424;color:#eee;text-decoration:none}
+.settings-row>div,.settings-row>span:first-child{min-width:0;display:grid;gap:5px}
+.settings-row strong{color:#eee;font-size:11px;font-weight:700}
+.settings-row small{color:#888;font-size:9px;line-height:1.55;overflow-wrap:anywhere}
+.settings-status{flex:none;padding:5px 8px;border:1px solid #353535;border-radius:20px;color:#aaa;font-size:8px}
+.settings-row-link{transition:background .18s}
+.settings-row-link:hover{background:#171717}
+.settings-row-link>b{flex:none;color:#aaa;font-size:14px}
+.settings-row button{flex:none;min-height:34px;padding:0 12px;border:1px solid #555;border-radius:9px;background:#eee;color:#080808;font-size:10px;font-weight:800;transition:background .18s}
+.settings-row button:hover:not(:disabled){background:#ccc}
+.settings-row button:disabled{opacity:.55}
+.settings-security .settings-icon{color:#fff}
+.settings-notice{margin:0 0 14px;padding:11px 13px;border:1px solid #454545;border-radius:10px;background:#111;color:#ddd;font-size:10px;line-height:1.6}
+.settings-footnote{margin:17px 2px 0;color:#777;font-size:9px;line-height:1.8}
+.settings-loading{width:min(760px,100%);margin:90px auto;color:#aaa;font-size:11px;text-align:center}
+@media(max-width:600px){
+ .settings-page{padding:8px 11px calc(30px + env(safe-area-inset-bottom))}
+ .settings-top{height:50px;margin-bottom:18px}
+ .settings-top .brand{font-size:14px}
+ .settings-top .brand-mark{width:30px;height:30px}
+ .settings-heading{margin:20px 0 17px;padding-bottom:16px}
+ .settings-heading h1{font-size:31px}
+ .settings-section{border-radius:13px}
+ .settings-section-heading{padding:14px 12px 12px}
+ .settings-icon{width:35px;height:35px}
+ .settings-row{min-height:63px;padding:11px 12px;gap:8px}
+ .settings-row strong{font-size:10px}
+ .settings-row small{font-size:8px}
+ .settings-row button{min-height:32px;padding:0 9px;font-size:9px}
+}
