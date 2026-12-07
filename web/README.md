@@ -95,7 +95,7 @@ Do not present these items as working features until their integrations and end-
 - Reports can be submitted, but no staffed moderation workflow is claimed until an admin review system exists.
 - Do not promise creator earnings or add paid third-party services without explicit approval.
 - Keep uploads size-limited and validate MIME types; video delivery should use a dedicated streaming service only after its cost and security model are approved.
-- Gemini API calls require signed-in users, explicit user consent, short chat context, bounded output tokens, and server-side secrets. The current in-memory request throttle is best-effort only; add a shared rate limiter before opening AI access to wider traffic.
+- Gemini API calls require signed-in users, explicit user consent, short chat context, bounded output tokens, and server-side secrets. A Supabase database trigger atomically limits each signed-in account to 8 AI requests per minute; request payloads are capped at 64 KB and chat messages are sequence-validated.
 
 ## Environment setup
 

@@ -19,7 +19,8 @@ type GeminiResponse = {
 };
 
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
-const MAX_MESSAGES = 8;
+const MAX_MESSAGES = 7;
+const MAX_REQUEST_BYTES = 64 * 1024;
 const MAX_MESSAGE_LENGTH = 1500;
 const MAX_OUTPUT_TOKENS = 600;
 
@@ -67,9 +68,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Gemini API key server par configure nahi hai." }, { status: 503 });
   }
 
+  const declaredLength = Number(request.headers.get("content-length") ?? 0);
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_REQUEST_BYTES) {
+    return NextResponse.json({ error: "Request bahut badi hai. Chat ko chhota karke dobara try karo." }, { status: 413 });
+  }
+
   let body: unknown;
   try {
-    body = await request.json();
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > MAX_REQUEST_BYTES) {
+      return NextResponse.json({ error: "Request bahut badi hai. Chat ko chhota karke dobara try karo." }, { status: 413 });
+    }
+    body = JSON.parse(rawBody);
   } catch {
     return NextResponse.json({ error: "Request format sahi nahi hai." }, { status: 400 });
   }
@@ -92,8 +102,12 @@ export async function POST(request: NextRequest) {
   }
 
   const messages = payload.messages as Message[];
-  if (messages[messages.length - 1]?.role !== "user") {
-    return NextResponse.json({ error: "Aakhri message user ka hona chahiye." }, { status: 400 });
+  if (
+    messages[0]?.role !== "user" ||
+    messages[messages.length - 1]?.role !== "user" ||
+    messages.some((message, index) => message.role !== (index % 2 === 0 ? "user" : "model"))
+  ) {
+    return NextResponse.json({ error: "Chat message order sahi nahi hai. Session clear karke dobara try karo." }, { status: 400 });
   }
 
   const { error: rateLimitError } = await context.supabase

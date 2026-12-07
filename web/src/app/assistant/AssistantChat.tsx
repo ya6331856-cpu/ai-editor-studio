@@ -66,7 +66,7 @@ export default function AssistantChat() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           consent: true,
-          messages: nextMessages.slice(-8),
+          messages: nextMessages.slice(-7),
         }),
       });
 
@@ -151,7 +151,7 @@ export default function AssistantChat() {
           </button>
         </div>
         <div className={styles.chatFormFooter}>
-          <span>{draft.length}/1500 characters · Last 8 messages maximum</span>
+          <span>{draft.length}/1500 characters · Last 7 messages maximum</span>
           {messages.length > 0 && (
             <button type="button" onClick={() => { setMessages([]); setNotice(""); }}>
               Clear session
