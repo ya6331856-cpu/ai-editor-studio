@@ -32,7 +32,7 @@ const sections = [
   },
   {
     title: "7. AI features",
-    body: "AI-assisted features are part of the product roadmap. Before any feature sends your content or personal information to an AI provider, the relevant feature, purpose, provider role, and available controls must be explained to you. Do not assume private content is analysed by AI unless the product clearly tells you and you choose to use that feature.",
+    body: "The optional FutureNet AI Assistant sends the message you type and up to seven earlier messages (eight messages total at most) to Google Gemini only after you tick the consent box and send. FutureNet does not save AI chat transcripts in its database; the conversation stays in your current browser session until you clear it or leave/refresh the page. For abuse prevention, FutureNet records your account ID and request timestamp in a restricted rate-limit log, limited to 8 AI requests per account per minute. Old entries older than one day are removed when that account makes a later AI request. Do not send passwords, OTPs, payment or banking details, confidential information, or private information about other people. Google's current Gemini API pricing notice says content submitted on the free tier may be used to improve Google products; content submitted on the paid tier is not used for that purpose. Google's own terms and privacy notice also apply to information sent to Gemini. The AI feature remains unavailable until the server-side API key is configured. Other planned AI features are not active unless the product clearly tells you and you choose to use them.",
   },
   {
     title: "8. Storage, security, and retention",
@@ -63,7 +63,7 @@ export default function PrivacyPage() {
         <p className="policy-kicker">FUTURENET LABS · PRE-LAUNCH PREVIEW</p>
         <h1>Privacy Notice</h1>
         <p className="policy-lead">A plain-language overview of information used by the FutureNet Social preview.</p>
-        <p className="policy-date">Last updated: 6 December 2026</p>
+        <p className="policy-date">Last updated: 7 December 2026</p>
         <div className="policy-notice" role="note">
           <strong>Registration is still paused.</strong>
           <span>This is a preview notice, not a final compliance statement. The operator identity, privacy contact, retention schedule, and launch-specific disclosures must be completed and reviewed before registration opens.</span>

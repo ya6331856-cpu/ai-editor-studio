@@ -28,7 +28,7 @@ const sections = [
   },
   {
     title: "6. AI-assisted features",
-    body: "AI features may produce inaccurate, incomplete, or inappropriate suggestions. You are responsible for reviewing generated material before using or publishing it. AI suggestions do not replace your judgement. Features that send, publish, schedule, or otherwise act on your behalf should require the permissions and confirmations shown in the product.",
+    body: "AI features may produce inaccurate, incomplete, or inappropriate suggestions. You are responsible for reviewing generated material before using or publishing it. The optional AI Assistant sends the message you type and up to seven earlier messages to Google's Gemini API only after you give consent in the product. Google's free-tier Gemini API data may be used to improve Google products; do not send passwords, OTPs, financial credentials, confidential information, or private information about other people. Read the Privacy Notice and Google's applicable terms before using the AI feature. AI suggestions do not replace your judgement. The current assistant cannot publish posts, send messages, or make payments. Any future feature that sends, publishes, schedules, or otherwise acts on your behalf must require the permissions and confirmations shown in the product.",
   },
   {
     title: "7. Availability and changes",
@@ -59,7 +59,7 @@ export default function TermsPage() {
         <p className="policy-kicker">FUTURENET LABS · PRE-LAUNCH PREVIEW</p>
         <h1>Terms of Service</h1>
         <p className="policy-lead">These draft terms explain the basic rules for using the FutureNet Social preview.</p>
-        <p className="policy-date">Last updated: 6 December 2026</p>
+        <p className="policy-date">Last updated: 7 December 2026</p>
         <div className="policy-notice" role="note">
           <strong>Registration is still paused.</strong>
           <span>This is a preview document, not final legal advice. The legal operator details, contact channel, and launch-specific terms must be completed and reviewed before account registration opens.</span>
