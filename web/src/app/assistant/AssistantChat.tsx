@@ -61,12 +61,18 @@ export default function AssistantChat() {
     setSending(true);
 
     try {
+      // Keep the rolling context within the server limit and always begin on a user turn.
+      // A plain slice(-7) can start with an assistant reply after longer conversations,
+      // which the API correctly rejects as an invalid message sequence.
+      const recentContext = nextMessages.slice(-7);
+      if (recentContext[0]?.role !== "user") recentContext.shift();
+
       const response = await fetch("/api/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           consent: true,
-          messages: nextMessages.slice(-7),
+          messages: recentContext,
         }),
       });
 
