@@ -1369,3 +1369,6 @@ a,button,input,textarea{-webkit-tap-highlight-color:transparent}
 /* Creator Studio photo post previews */
 .creator-studio-media{display:block;width:min(100%,340px);max-height:260px;margin:10px 0 2px;border:1px solid #303030;border-radius:11px;background:#050505;object-fit:contain;object-position:left center}
 @media(max-width:600px){.creator-studio-media{width:100%;max-height:220px;border-radius:9px}}
+
+
+.message-report-button{display:inline-flex;align-items:center;justify-content:center;margin-top:5px;padding:3px 7px;border:1px solid #d8d8d8;border-radius:999px;background:transparent;color:#777;font:inherit;font-size:10px;cursor:pointer;opacity:.78}.message-report-button:hover,.message-report-button:focus-visible{color:#a12626;border-color:#d8aaaa;opacity:1;outline-offset:2px}
