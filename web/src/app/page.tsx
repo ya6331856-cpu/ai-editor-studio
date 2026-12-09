@@ -539,7 +539,7 @@ export default function HomePage() {
                   <label className="form-label">City <input required minLength={2} maxLength={120} value={listingCity} onChange={(event) => setListingCity(event.target.value)} placeholder="City" /></label>
                   <label className="form-label">State <input required minLength={2} maxLength={120} value={listingState} onChange={(event) => setListingState(event.target.value)} placeholder="State" /></label>
                 </div>
-                <label className="form-label">PIN code <input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={listingPostalCode} onChange={(event) => setListingPostalCode(event.target.value.replace(/\\D/g, "").slice(0, 6))} placeholder="6-digit PIN code" /></label>
+                <label className="form-label">PIN code <input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={listingPostalCode} onChange={(event) => setListingPostalCode(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="6-digit PIN code" /></label>
                 <div className="form-privacy-note"><span>⌑</span><p>This application is visible only to you and authorized BizBridge reviewers. It does not publish your listing or share customer data.</p></div>
                 <button className="button button-primary form-submit" type="submit" disabled={listingSubmitting}>{listingSubmitting ? "Submitting…" : "Submit for review"} <span aria-hidden="true">↗</span></button>
               </form>
