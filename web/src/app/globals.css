@@ -252,3 +252,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .site-shell[data-theme="dark"] .category-chip span { background: linear-gradient(145deg,#3b4b40,#29392f); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 3px 7px rgba(0,0,0,.18); }
 .site-shell[data-theme="dark"] .category-chip.selected span { background: rgba(255,255,255,.15); }
 @media (prefers-reduced-motion: reduce) { .category-chip span { animation: none !important; } }
+
+
+/* Email OTP account dialog */
+.auth-dialog { width: min(100%, 440px); }
+.auth-dialog .form-dialog form { gap: 12px; }
+.auth-text-button { justify-self: center; border: 0; background: transparent; color: var(--green); font-size: 10px; font-weight: 800; padding: 7px; }
+.auth-notice, .auth-error { margin: 12px 0 0; padding: 10px 11px; border-radius: 8px; font-size: 9px; line-height: 1.55; }
+.auth-notice { background: #eef6f0; color: #315b40; }
+.auth-error { background: #fff0ee; color: #9b3429; }
+.auth-privacy { margin: 15px 0 0; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 8px; line-height: 1.65; }
+.site-shell[data-theme="dark"] .auth-notice { background: #263d2d; color: #c5dec9; }
+.site-shell[data-theme="dark"] .auth-error { background: #4b2d2a; color: #ffd1c9; }
+.site-shell[data-theme="dark"] .auth-text-button { color: #b8d0bd; }
+.site-shell[data-theme="dark"] .auth-privacy { border-color: var(--line); color: var(--muted); }
