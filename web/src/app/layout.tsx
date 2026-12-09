@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import OnboardingGate from "@/components/onboarding-gate";
 
 export const metadata: Metadata = {
   title: "BizBridge — Discover local businesses with confidence",
@@ -19,7 +20,7 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>{children}<OnboardingGate /></body>
     </html>
   );
 }
