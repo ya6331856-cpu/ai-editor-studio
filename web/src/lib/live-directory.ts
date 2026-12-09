@@ -3,6 +3,7 @@ import type { Business } from "@/lib/directory";
 
 type LiveBusinessRow = {
   id: string;
+  slug: string;
   name: string;
   description: string | null;
   category?: { name?: string | null } | null;
@@ -58,7 +59,7 @@ export async function fetchPublishedBusinesses(
   const { data, error } = await supabase
     .from("businesses")
     .select(
-      "id, name, description, category:categories(name), business_locations(area, city, state, is_primary), business_services(services(name))",
+      "id, slug, name, description, category:categories(name), business_locations(area, city, state, is_primary), business_services(services(name))",
     )
     .eq("status", "published")
     .eq("is_active", true)
@@ -80,6 +81,7 @@ export async function fetchPublishedBusinesses(
 
     return {
       id: row.id,
+      slug: row.slug,
       name: row.name,
       category: categoryName,
       description: row.description ?? "Business profile details will be updated soon.",

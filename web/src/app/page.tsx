@@ -360,7 +360,7 @@ export default function HomePage() {
           <div className="directory-layout">
             <div className="business-list">
               {filteredBusinesses.length ? filteredBusinesses.map((business) => (
-                <BusinessCard key={business.id} business={business} onDetails={setSelectedBusiness} onRequest={openRequest} />
+                <BusinessCard key={business.id} business={business} onDetails={(business) => { if (business.slug) window.location.assign("/business/" + encodeURIComponent(business.slug)); else setSelectedBusiness(business); }} onRequest={openRequest} />
               )) : (
                 <div className="empty-state"><span>⌕</span><h3>No matches in this demo</h3><p>Try another category or a broader search term.</p><button className="button button-secondary" type="button" onClick={() => { setSearch(""); setCategory("All"); }}>Clear filters</button></div>
               )}
