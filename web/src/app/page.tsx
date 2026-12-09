@@ -266,7 +266,7 @@ export default function HomePage() {
             <button className="button button-quiet" type="button" onClick={() => setAuthOpen(true)}>Sign in</button>
           )}
           <button className="button button-quiet" type="button" onClick={openListing}>Business sign up</button>
-          <button className="button button-primary header-cta" type="button" onClick={() => setDialog("listing")}>List your business <span aria-hidden="true">↗</span></button>
+          <button className="button button-primary header-cta" type="button" onClick={openListing}>List your business <span aria-hidden="true">↗</span></button>
         </div>
       </header>
 
@@ -390,7 +390,7 @@ export default function HomePage() {
       <section className="business-cta" id="for-businesses">
         <div className="business-cta-mark">B.</div>
         <div className="business-cta-copy"><div className="eyebrow">GROW WITHOUT THE NOISE</div><h2>Your business deserves to be found.</h2><p>Create a free basic profile. Add your services, build trust and hear from customers who choose to contact you.</p></div>
-        <div className="business-cta-action"><button className="button button-primary" type="button" onClick={() => setDialog("listing")}>Create free listing <span aria-hidden="true">↗</span></button><small>Basic business listing · Free for life</small></div>
+        <div className="business-cta-action"><button className="button button-primary" type="button" onClick={openListing}>Create free listing <span aria-hidden="true">↗</span></button><small>Basic business listing · Free for life</small></div>
       </section>
 
       <section className="privacy-section" id="privacy">
@@ -407,18 +407,6 @@ export default function HomePage() {
         <div className="footer-top"><div><Logo /><p>Helping people discover businesses with more clarity and control.</p></div><div className="footer-links"><a href="#explore">Explore</a><a href="#businesses">For businesses</a><a href="#privacy">Privacy promise</a><a href="#how-it-works">How it works</a></div><div className="footer-free"><b>Basic listing is free.</b><span>Better tools when you need them.</span></div></div>
         <div className="footer-bottom"><span>© 2026 BizBridge · Working name, subject to availability checks</span><span>Preview only · No real customer data collected</span></div>
       </footer>
-
-      {authOpen && (
-        <AuthDialog
-          onClose={() => { setAuthOpen(false); setAuthIntent(null); }}
-          onAuthenticated={(authenticatedUser) => {
-            setUser(authenticatedUser);
-            setAuthOpen(false);
-            if (authIntent) setDialog(authIntent);
-            setAuthIntent(null);
-          }}
-        />
-      )}
 
       {selectedBusiness && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedBusiness(null); }}>
@@ -470,6 +458,18 @@ export default function HomePage() {
             </section>
           )}
         </div>
+      )}
+
+      {authOpen && (
+        <AuthDialog
+          onClose={() => { setAuthOpen(false); setAuthIntent(null); }}
+          onAuthenticated={(authenticatedUser) => {
+            setUser(authenticatedUser);
+            setAuthOpen(false);
+            if (authIntent) setDialog(authIntent);
+            setAuthIntent(null);
+          }}
+        />
       )}
 
       {toast && <div className="toast" role="status"><span>✓</span>{toast}<button type="button" onClick={() => setToast("")} aria-label="Dismiss message">×</button></div>}
