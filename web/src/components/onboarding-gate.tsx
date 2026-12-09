@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
@@ -18,7 +18,7 @@ export default function OnboardingGate() {
   const [termsChecked, setTermsChecked] = useState(false);
   const [privacyAcknowledged, setPrivacyAcknowledged] = useState(false);
 
-  function recordAcceptanceForSession(session: Session | null) {
+  const recordAcceptanceForSession = useCallback((session: Session | null) => {
     if (!session) return;
 
     try {
@@ -46,7 +46,7 @@ export default function OnboardingGate() {
     }).catch((error: unknown) => {
       console.warn("BizBridge policy acceptance sync is pending:", error);
     });
-  }
+  }, []);
 
   useEffect(() => {
     try {
@@ -74,7 +74,7 @@ export default function OnboardingGate() {
     });
 
     return () => subscription.unsubscribe();
-  }, []);
+  }, [recordAcceptanceForSession]);
 
   // Keep policy documents directly accessible before the user accepts.
   if (pathname === "/privacy" || pathname === "/terms" || pathname?.startsWith("/privacy/") || pathname?.startsWith("/terms/")) return null;
