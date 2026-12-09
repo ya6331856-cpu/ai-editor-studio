@@ -49,19 +49,21 @@ export default function OnboardingGate() {
   }, []);
 
   useEffect(() => {
-    try {
-      const currentAcceptance =
-        window.localStorage.getItem(CONSENT_KEY) === "accepted" &&
-        window.localStorage.getItem(TERMS_VERSION_KEY) === TERMS_VERSION &&
-        window.localStorage.getItem(PRIVACY_VERSION_KEY) === PRIVACY_VERSION;
-      setAccepted(currentAcceptance);
-    } catch {
-      setAccepted(false);
-    }
-    setReady(true);
+    const readyTimer = window.setTimeout(() => {
+      try {
+        const currentAcceptance =
+          window.localStorage.getItem(CONSENT_KEY) === "accepted" &&
+          window.localStorage.getItem(TERMS_VERSION_KEY) === TERMS_VERSION &&
+          window.localStorage.getItem(PRIVACY_VERSION_KEY) === PRIVACY_VERSION;
+        setAccepted(currentAcceptance);
+      } catch {
+        setAccepted(false);
+      }
+      setReady(true);
+    }, 0);
 
     const supabase = getSupabaseBrowserClient();
-    if (!supabase) return;
+    if (!supabase) return () => window.clearTimeout(readyTimer);
 
     // Check an existing session and also listen for a later OTP sign-in.
     void supabase.auth.getSession().then(({ data }) => {
@@ -73,7 +75,10 @@ export default function OnboardingGate() {
       window.setTimeout(() => recordAcceptanceForSession(session), 0);
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      window.clearTimeout(readyTimer);
+      subscription.unsubscribe();
+    };
   }, [recordAcceptanceForSession]);
 
   // Keep policy documents directly accessible before the user accepts.
