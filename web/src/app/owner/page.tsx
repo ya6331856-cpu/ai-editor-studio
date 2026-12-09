@@ -53,7 +53,7 @@ export default function OwnerDashboardPage() {
             .limit(50)
         : { data: [], error: null };
 
-      setMessage(enquiryResult.error ? "Business access loaded, but enquiries could not be retrieved." : "");
+      setMessage("");
       setMemberships(nextMemberships);
       setApplications((applicationResult.data ?? []) as BusinessApplication[]);
       setEnquiries((enquiryResult.data ?? []) as unknown as OwnerEnquiry[]);
