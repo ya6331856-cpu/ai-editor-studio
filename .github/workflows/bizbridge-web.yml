@@ -1,6 +1,12 @@
 name: BizBridge Web
 
 on:
+  pull_request:
+    branches:
+      - "bizbridge/guest-search-profile-integration"
+    paths:
+      - "web/**"
+      - ".github/workflows/bizbridge-web.yml"
   workflow_dispatch:
   push:
     branches:
