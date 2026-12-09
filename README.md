@@ -1,41 +1,24 @@
-# FutureNet Social
+# BizBridge — Business Discovery & Services Platform
 
-**FutureNet Labs** ka first flagship product: an AI-native social platform designed to make sharing, creating, messaging, and creator workflows simpler.
-
-## Current stage
-
-The mobile-first web foundation lives in [web/](web/). It currently provides an interactive UI preview with sample posts and local-only interactions.
-
-The following are **not connected yet**: real accounts, database, persistent posts, media uploads, messaging, AI execution, notifications, monetization, and payments. Preview actions do not publish anything to a real social network.
-
-## Run the web app
-
-Requires Node.js 22 or later.
-
-```bash
-cd web
-npm install
-npm run dev
-```
-
-Open http://localhost:3000.
-
-## Quality checks
-
-Run from the `web/` directory:
-
-```bash
-npm run lint
-npm run typecheck
-npm test
-npm run build
-```
+This repository's `web/` application is the first privacy-first Business Discovery MVP.
 
 ## Product principles
 
-- Keep the experience mobile-first, clear, and easy to use.
-- AI prepares work and previews it; public actions require appropriate user authorization.
-- Never ask the AI to handle passwords, OTPs, UPI PINs, or banking credentials.
-- Keep creator earnings and payout status transparent; never promise guaranteed income.
-- Add paid services only after explicit approval.
-- Build in small, tested stages before connecting real users or production services.
+- Free basic business listing for life.
+- Businesses can create profiles for shops, companies, agencies and independent professionals.
+- Customers can discover businesses through category, search and map-style views.
+- Browsing or signing in never sends a customer's phone number to businesses.
+- No selling customer data, no unsolicited calls and no bulk lead distribution.
+- A customer's details are shared only for a specific request after explicit consent.
+- Verification labels must describe exactly what was checked; no misleading "verified" claims.
+- Sponsored placement must be clearly labelled and must not override trust signals.
+
+## Web app
+
+See [web/README.md](web/README.md) for setup and verification commands.
+
+The current MVP is a front-end prototype with illustrative sample listings. It does not yet connect authentication, a database, live maps, document verification, chat, booking or payments. Form submissions stay in local UI state and are not sent to a server.
+
+## Existing app files
+
+Only the former FutureNet web experience under `web/` is being replaced. Other repository files are left untouched.
