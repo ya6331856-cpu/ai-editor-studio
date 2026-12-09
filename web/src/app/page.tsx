@@ -14,14 +14,14 @@ type Dialog = "request" | "listing" | null;
 type View = "list" | "map";
 
 const categoryIcons: Record<string, string> = {
-  All: "✳",
-  "Home services": "⌂",
-  Health: "✚",
-  Education: "▤",
-  Retail: "◇",
-  Professional: "▧",
-  Automotive: "◉",
-  Food: "♨",
+  All: "✨",
+  "Home services": "🏡",
+  Health: "🩺",
+  Education: "🎓",
+  Retail: "🛍️",
+  Professional: "💼",
+  Automotive: "🚗",
+  Food: "🍽️",
 };
 
 function Logo() {
@@ -165,6 +165,7 @@ export default function HomePage() {
   const [listingName, setListingName] = useState("");
   const [listingCategory, setListingCategory] = useState("Home services");
   const [toast, setToast] = useState("");
+  const [theme, setTheme] = useState<"light" | "dark">("light");
 
   const filteredBusinesses = useMemo(() => {
     const filtered = filterBusinesses(businesses, search, category, location);
@@ -209,7 +210,7 @@ export default function HomePage() {
   }
 
   return (
-    <main id="top" className="site-shell">
+    <main id="top" className="site-shell" data-theme={theme}>
       <div className="demo-strip">
         <span className="demo-strip-dot" />
         Product preview · Sample businesses and reviews only · No real requests are sent
@@ -225,6 +226,7 @@ export default function HomePage() {
           <a href="#privacy">Trust & privacy</a>
         </nav>
         <div className="header-actions">
+          <button className="theme-toggle" type="button" onClick={() => setTheme((current) => current === "light" ? "dark" : "light")} aria-label={"Switch to " + (theme === "light" ? "dark" : "light") + " theme"} aria-pressed={theme === "dark"}><span aria-hidden="true">{theme === "light" ? "☾" : "☀"}</span><span className="theme-toggle-label">{theme === "light" ? "Dark" : "Light"}</span></button>
           <button className="button button-quiet" type="button" onClick={() => setDialog("listing")}>Business sign up</button>
           <button className="button button-primary header-cta" type="button" onClick={() => setDialog("listing")}>List your business <span aria-hidden="true">↗</span></button>
         </div>
