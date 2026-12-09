@@ -137,8 +137,14 @@ export function filterBusinesses(
   source: Business[],
   query: string,
   category: string,
+  location = "",
 ): Business[] {
   const normalizedQuery = query.trim().toLowerCase();
+  const locationTerms = location
+    .split(",")
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean);
+
   return source.filter((business) => {
     const matchesCategory = category === "All" || business.category === category;
     const searchable = [
@@ -148,7 +154,11 @@ export function filterBusinesses(
       business.area,
       ...business.services,
     ].join(" ").toLowerCase();
-    return matchesCategory && (!normalizedQuery || searchable.includes(normalizedQuery));
+    const matchesQuery = !normalizedQuery || searchable.includes(normalizedQuery);
+    const matchesLocation =
+      locationTerms.length === 0 ||
+      locationTerms.some((term) => business.area.toLowerCase().includes(term));
+    return matchesCategory && matchesQuery && matchesLocation;
   });
 }
 
