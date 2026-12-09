@@ -163,6 +163,7 @@ export default function HomePage() {
   const [requestDetails, setRequestDetails] = useState("");
   const [preferredDate, setPreferredDate] = useState("");
   const [consentToShare, setConsentToShare] = useState(false);
+  const [requestSubmitting, setRequestSubmitting] = useState(false);
   const [sortBy, setSortBy] = useState<"recommended" | "rating" | "distance">("recommended");
   const [listingName, setListingName] = useState("");
   const [listingCategory, setListingCategory] = useState("Home services");
@@ -227,22 +228,76 @@ export default function HomePage() {
     setToast("");
   }
 
-  function submitRequest(event: FormEvent<HTMLFormElement>) {
+  async function submitRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!requestDetails.trim()) {
       setToast("Please describe the service you need.");
       return;
     }
-    if (selectedBusiness && !mayShareCustomerDetails({
+    if (!selectedBusiness) {
+      setToast("Please choose a business before sending an enquiry.");
+      return;
+    }
+    if (!mayShareCustomerDetails({
       customerStartedRequest: true,
       explicitConsent: consentToShare,
       selectedBusinessId: selectedBusiness.id,
     })) {
-      setToast("Please confirm that you want to share this request with the selected business.");
+      setToast("Please confirm that you want to share this enquiry message with the selected business.");
       return;
     }
-    setDialog(null);
-    setToast("Demo only: your request stayed in this browser. No phone number or data was sent.");
+
+    // Sample listings are never written to the live database.
+    if (selectedBusiness.isDemo !== false) {
+      setDialog(null);
+      setToast("Preview only: this sample enquiry was not sent or stored.");
+      return;
+    }
+
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      setToast("Enquiry service is not configured yet. Please try again later.");
+      return;
+    }
+
+    setRequestSubmitting(true);
+    setToast("");
+    try {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError || !authData.user) {
+        setToast("Your session has expired. Please sign in again.");
+        return;
+      }
+
+      const message = [
+        requestDetails.trim(),
+        preferredDate ? "Preferred date: " + preferredDate : "",
+      ].filter(Boolean).join("\\n\\n");
+
+      const { error } = await supabase.from("enquiries").insert({
+        business_id: selectedBusiness.id,
+        customer_id: authData.user.id,
+        message,
+        consent_to_share_message: true,
+        consent_text_version: "bizbridge-enquiry-v1",
+        consented_at: new Date().toISOString(),
+      });
+
+      if (error) {
+        setToast("We could not send your enquiry. Please check your connection and try again.");
+        return;
+      }
+
+      setDialog(null);
+      setRequestDetails("");
+      setPreferredDate("");
+      setConsentToShare(false);
+      setToast("Enquiry sent. Only your message was shared with the business; your phone number was not.");
+    } catch {
+      setToast("A connection issue stopped the enquiry. Please try again.");
+    } finally {
+      setRequestSubmitting(false);
+    }
   }
 
   function submitListing(event: FormEvent<HTMLFormElement>) {
@@ -257,7 +312,7 @@ export default function HomePage() {
     <main id="top" className="site-shell" data-theme={theme}>
       <div className="demo-strip">
         <span className="demo-strip-dot" />
-        {directoryMode === "live" ? "Published business listings · Map positions are illustrative · Requests are not live yet" : "Product preview · Sample businesses and reviews only · No real requests are sent"}
+        {directoryMode === "live" ? "Published business listings · Enquiries require your consent · Map positions are illustrative" : "Product preview · Sample businesses and reviews only · No real requests are sent"}
         <a href="#privacy">Privacy promise <span aria-hidden="true">↗</span></a>
       </div>
 
@@ -445,13 +500,13 @@ export default function HomePage() {
               <button className="modal-close" type="button" onClick={() => setDialog(null)} aria-label="Close request form">×</button>
               <div className="dialog-icon">↗</div><div className="eyebrow">YOU ARE IN CONTROL</div>
               <h2 id="request-title">Request a service</h2>
-              <p className="dialog-description">{selectedBusiness ? (selectedBusiness.isDemo === false ? "Requests are not connected yet. This is a preview for " + selectedBusiness.name + "." : "Send a demo request to " + selectedBusiness.name + ".") : "Describe what you need and choose a provider after comparing options."}</p>
+              <p className="dialog-description">{selectedBusiness ? (selectedBusiness.isDemo === false ? "Send an enquiry to " + selectedBusiness.name + ". Your phone number is not shared." : "Preview an enquiry for " + selectedBusiness.name + ". Sample listings cannot receive real enquiries.") : "Choose a business from the directory to send an enquiry."}</p>
               <form onSubmit={submitRequest}>
                 <label className="form-label">What do you need? <textarea required rows={4} value={requestDetails} onChange={(event) => setRequestDetails(event.target.value)} placeholder="Describe the service, issue or work…" /></label>
                 <label className="form-label">Preferred date <input type="date" value={preferredDate} onChange={(event) => setPreferredDate(event.target.value)} /></label>
-                {selectedBusiness && <label className="consent-row"><input type="checkbox" checked={consentToShare} onChange={(event) => setConsentToShare(event.target.checked)} required /><span>I choose to share this service request with {selectedBusiness.name}.</span></label>}
-                <div className="form-privacy-note"><span>⌑</span><p>Preview only: this form does not send or store your request and does not share your number.</p></div>
-                <button className="button button-primary form-submit" type="submit">Preview request <span aria-hidden="true">↗</span></button>
+                {selectedBusiness && <label className="consent-row"><input type="checkbox" checked={consentToShare} onChange={(event) => setConsentToShare(event.target.checked)} required /><span>I agree to share only this enquiry message with {selectedBusiness.name}. My phone number and email will not be shared.</span></label>}
+                <div className="form-privacy-note"><span>⌑</span><p>{selectedBusiness?.isDemo === false ? "Your enquiry message is sent only to this selected business after consent. No phone number or email is included." : "Preview only: sample enquiries are not sent or stored."}</p></div>
+                <button className="button button-primary form-submit" type="submit" disabled={requestSubmitting}>{requestSubmitting ? "Sending…" : selectedBusiness?.isDemo === false ? "Send enquiry" : "Preview request"} <span aria-hidden="true">↗</span></button>
               </form>
             </section>
           ) : (
