@@ -2,16 +2,16 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "FutureNet Social — Your world, connected",
+  title: "BizBridge — Discover local businesses with confidence",
   description:
-    "A simpler social space for sharing ideas, discovering creators, and creating together.",
-  applicationName: "FutureNet Social",
+    "Explore local businesses, compare services and connect only when you choose. Free basic business listings with a privacy-first experience.",
+  applicationName: "BizBridge",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#090d18",
+  themeColor: "#f7f8f6",
 };
 
 export default function RootLayout({
