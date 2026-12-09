@@ -8,24 +8,39 @@ import { getSupabaseBrowserClient } from "@/lib/supabase";
 
 type OwnerBusiness = { id: string; name: string; slug: string; status: string };
 type Membership = { role: "owner" | "manager" | "staff"; business: OwnerBusiness | null };
+type BusinessApplication = { id: string; business_name: string; status: "pending" | "reviewing" | "approved" | "rejected"; created_at: string };
 
 export default function OwnerDashboardPage() {
   const [user, setUser] = useState<User | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [memberships, setMemberships] = useState<Membership[]>([]);
+  const [applications, setApplications] = useState<BusinessApplication[]>([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
 
   const loadMemberships = useCallback(async (currentUser: User | null) => {
-    if (!currentUser) { setMemberships([]); setLoading(false); return; }
+    if (!currentUser) { setMemberships([]); setApplications([]); setLoading(false); return; }
     const supabase = getSupabaseBrowserClient();
     if (!supabase) { setMessage("Owner workspace configuration is not available yet."); setLoading(false); return; }
     setLoading(true);
-    const { data, error } = await supabase.from("business_members")
-      .select("role, business:businesses(id, name, slug, status)")
-      .eq("user_id", currentUser.id);
-    if (error) { setMessage("We could not load your business access. Please try again later."); setMemberships([]); }
-    else { setMessage(""); setMemberships((data ?? []) as unknown as Membership[]); }
+    const [membershipResult, applicationResult] = await Promise.all([
+      supabase.from("business_members")
+        .select("role, business:businesses(id, name, slug, status)")
+        .eq("user_id", currentUser.id),
+      supabase.from("business_applications")
+        .select("id, business_name, status, created_at")
+        .eq("owner_user_id", currentUser.id)
+        .order("created_at", { ascending: false }),
+    ]);
+    if (membershipResult.error || applicationResult.error) {
+      setMessage("We could not load all of your business workspace data. Please try again later.");
+      setMemberships([]);
+      setApplications([]);
+    } else {
+      setMessage("");
+      setMemberships((membershipResult.data ?? []) as unknown as Membership[]);
+      setApplications((applicationResult.data ?? []) as BusinessApplication[]);
+    }
     setLoading(false);
   }, []);
 
@@ -50,6 +65,7 @@ export default function OwnerDashboardPage() {
     if (supabase) await supabase.auth.signOut();
     setUser(null);
     setMemberships([]);
+    setApplications([]);
   }
 
   return (
@@ -68,11 +84,24 @@ export default function OwnerDashboardPage() {
           <div className="empty-state" role="status"><h2>Checking your access…</h2><p>Verifying your business membership.</p></div>
         ) : message ? (
           <div className="empty-state" role="alert"><h2>Workspace temporarily unavailable</h2><p>{message}</p></div>
-        ) : memberships.length === 0 ? (
+        ) : memberships.length === 0 && applications.length === 0 ? (
           <div className="empty-state"><span aria-hidden="true">◇</span><h2>No business workspace linked yet</h2><p>This account does not currently have an owner, manager or staff membership. A business must be reviewed and linked by the authorized onboarding process.</p><Link className="button button-secondary" href="/">Explore BizBridge</Link></div>
         ) : (
           <>
-            <div className="results-toolbar"><b>{memberships.length} business workspace{memberships.length === 1 ? "" : "s"}</b><span className="sort-label">Private membership data</span></div>
+            {applications.length > 0 && <section aria-labelledby="applications-title">
+              <div className="results-toolbar"><b id="applications-title">{applications.length} business application{applications.length === 1 ? "" : "s"}</b><span className="sort-label">Private application status</span></div>
+              <div className="business-list">
+                {applications.map((application) => <article className="business-card" key={application.id}>
+                  <div className="business-avatar mint">B.</div>
+                  <div className="business-main">
+                    <div className="business-title-row"><div className="business-title-wrap"><p className="business-category">Business application</p><h2>{application.business_name}</h2></div><span className="demo-badge">{application.status.toUpperCase()}</span></div>
+                    <p className="business-description">Submitted {new Date(application.created_at).toLocaleDateString()}. Your listing remains private until the review process is complete.</p>
+                  </div>
+                </article>)}
+              </div>
+            </section>}
+            {memberships.length > 0 && <section aria-labelledby="workspaces-title">
+            <div className="results-toolbar"><b id="workspaces-title">{memberships.length} business workspace{memberships.length === 1 ? "" : "s"}</b><span className="sort-label">Private membership data</span></div>
             <div className="business-list">
               {memberships.filter((membership) => membership.business).map((membership) => {
                 const business = membership.business!;
@@ -86,6 +115,7 @@ export default function OwnerDashboardPage() {
                 </article>;
               })}
             </div>
+            </section>}
             <div className="privacy-note" style={{ marginTop: 28 }}><strong>Workspace features are being connected</strong><p>Business editing, service management, locations, enquiry replies and team permissions will be enabled only after their secure workflows and database policies are ready.</p></div>
           </>
         )}
