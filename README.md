@@ -21,4 +21,4 @@ The current MVP is a front-end prototype with illustrative sample listings. It d
 
 ## Existing app files
 
-Only the former FutureNet web experience under `web/` is being replaced. Other repository files are left untouched.
+Only the previous web prototype under `web/` has been replaced. The root Flutter app and other repository files are left untouched.
