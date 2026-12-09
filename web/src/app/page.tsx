@@ -272,7 +272,7 @@ export default function HomePage() {
       const message = [
         requestDetails.trim(),
         preferredDate ? "Preferred date: " + preferredDate : "",
-      ].filter(Boolean).join("\\n\\n");
+      ].filter(Boolean).join("\n\n");
 
       const { error } = await supabase.from("enquiries").insert({
         business_id: selectedBusiness.id,
