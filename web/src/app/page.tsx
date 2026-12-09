@@ -17,6 +17,16 @@ import {
 type Dialog = "request" | "listing" | null;
 type View = "list" | "map";
 
+const categoryDatabaseNames: Record<string, string> = {
+  "Home services": "Home Services",
+  Health: "Health",
+  Education: "Education",
+  Retail: "Retail",
+  Professional: "Professional Services",
+  Automotive: "Automotive",
+  Food: "Food & Dining",
+};
+
 const categoryIcons: Record<string, string> = {
   All: "✨",
   "Home services": "🏡",
@@ -166,6 +176,12 @@ export default function HomePage() {
   const [sortBy, setSortBy] = useState<"recommended" | "rating" | "distance">("recommended");
   const [listingName, setListingName] = useState("");
   const [listingCategory, setListingCategory] = useState("Home services");
+  const [listingDescription, setListingDescription] = useState("");
+  const [listingArea, setListingArea] = useState("");
+  const [listingCity, setListingCity] = useState("");
+  const [listingState, setListingState] = useState("");
+  const [listingPostalCode, setListingPostalCode] = useState("");
+  const [listingSubmitting, setListingSubmitting] = useState(false);
   const [toast, setToast] = useState("");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [user, setUser] = useState<User | null>(null);
@@ -245,12 +261,66 @@ export default function HomePage() {
     setToast("Demo only: your request stayed in this browser. No phone number or data was sent.");
   }
 
-  function submitListing(event: FormEvent<HTMLFormElement>) {
+  async function submitListing(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!listingName.trim()) return;
-    setDialog(null);
-    setToast("Demo only: business details were not uploaded or stored.");
-    setListingName("");
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      setToast("Business application service is not configured yet.");
+      return;
+    }
+
+    setListingSubmitting(true);
+    setToast("");
+    try {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError || !authData.user) {
+        setToast("Your session has expired. Please sign in again.");
+        return;
+      }
+
+      const categoryName = categoryDatabaseNames[listingCategory];
+      const { data: categoryRow, error: categoryError } = await supabase
+        .from("categories")
+        .select("id")
+        .eq("name", categoryName)
+        .eq("is_active", true)
+        .maybeSingle();
+
+      if (categoryError || !categoryRow) {
+        setToast("This category is not available right now. Please try another.");
+        return;
+      }
+
+      const { error } = await supabase.from("business_applications").insert({
+        owner_user_id: authData.user.id,
+        business_name: listingName.trim(),
+        category_id: categoryRow.id,
+        description: listingDescription.trim(),
+        area: listingArea.trim(),
+        city: listingCity.trim(),
+        state: listingState.trim(),
+        postal_code: listingPostalCode.trim(),
+        status: "pending",
+      });
+
+      if (error) {
+        setToast("We could not submit your application. Please check the details and try again.");
+        return;
+      }
+
+      setDialog(null);
+      setListingName("");
+      setListingDescription("");
+      setListingArea("");
+      setListingCity("");
+      setListingState("");
+      setListingPostalCode("");
+      setToast("Business application submitted. It will stay private until the review process is complete.");
+    } catch {
+      setToast("A connection issue stopped the application. Please try again.");
+    } finally {
+      setListingSubmitting(false);
+    }
   }
 
   return (
@@ -459,12 +529,19 @@ export default function HomePage() {
               <button className="modal-close" type="button" onClick={() => setDialog(null)} aria-label="Close listing form">×</button>
               <div className="dialog-icon">B.</div><div className="eyebrow">FREE BASIC LISTING</div>
               <h2 id="listing-title">Put your business on the map.</h2>
-              <p className="dialog-description">Start with a basic business profile. Verification will be a separate, transparent review process.</p>
+              <p className="dialog-description">Submit your business details for review. Your listing will not become public until it is approved.</p>
               <form onSubmit={submitListing}>
-                <label className="form-label">Business name <input required value={listingName} onChange={(event) => setListingName(event.target.value)} placeholder="Your registered or trading name" /></label>
+                <label className="form-label">Business name <input required minLength={2} maxLength={120} value={listingName} onChange={(event) => setListingName(event.target.value)} placeholder="Your registered or trading name" /></label>
                 <label className="form-label">Business category <select value={listingCategory} onChange={(event) => setListingCategory(event.target.value)}>{categoryFilters.filter((item) => item !== "All").map((item) => <option key={item}>{item}</option>)}</select></label>
-                <div className="form-privacy-note"><span>⌑</span><p>Preview only: no document, phone number or business information is uploaded or retained.</p></div>
-                <button className="button button-primary form-submit" type="submit">Preview free listing <span aria-hidden="true">↗</span></button>
+                <label className="form-label">Business description <textarea required minLength={20} maxLength={3000} rows={3} value={listingDescription} onChange={(event) => setListingDescription(event.target.value)} placeholder="Describe your business and the services you provide…" /></label>
+                <label className="form-label">Area / locality <input required minLength={2} maxLength={120} value={listingArea} onChange={(event) => setListingArea(event.target.value)} placeholder="Neighbourhood or locality" /></label>
+                <div className="form-grid">
+                  <label className="form-label">City <input required minLength={2} maxLength={120} value={listingCity} onChange={(event) => setListingCity(event.target.value)} placeholder="City" /></label>
+                  <label className="form-label">State <input required minLength={2} maxLength={120} value={listingState} onChange={(event) => setListingState(event.target.value)} placeholder="State" /></label>
+                </div>
+                <label className="form-label">PIN code <input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={listingPostalCode} onChange={(event) => setListingPostalCode(event.target.value.replace(/\\D/g, "").slice(0, 6))} placeholder="6-digit PIN code" /></label>
+                <div className="form-privacy-note"><span>⌑</span><p>This application is visible only to you and authorized BizBridge reviewers. It does not publish your listing or share customer data.</p></div>
+                <button className="button button-primary form-submit" type="submit" disabled={listingSubmitting}>{listingSubmitting ? "Submitting…" : "Submit for review"} <span aria-hidden="true">↗</span></button>
               </form>
             </section>
           )}
