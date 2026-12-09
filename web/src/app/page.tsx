@@ -1,7 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
+import type { User } from "@supabase/supabase-js";
+import AuthDialog from "@/components/auth-dialog";
+import { getSupabaseBrowserClient } from "@/lib/supabase";
 import {
   businesses,
   categoryFilters,
@@ -166,6 +169,21 @@ export default function HomePage() {
   const [listingCategory, setListingCategory] = useState("Home services");
   const [toast, setToast] = useState("");
   const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [user, setUser] = useState<User | null>(null);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authIntent, setAuthIntent] = useState<Dialog>(null);
+
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+
+    supabase.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
 
   const filteredBusinesses = useMemo(() => {
     const filtered = filterBusinesses(businesses, search, category, location);
@@ -174,8 +192,23 @@ export default function HomePage() {
     return filtered;
   }, [search, category, location, sortBy]);
 
+  function openListing() {
+    if (!user) {
+      setAuthIntent("listing");
+      setAuthOpen(true);
+      return;
+    }
+    setDialog("listing");
+    setToast("");
+  }
+
   function openRequest(business?: Business) {
     if (business) setSelectedBusiness(business);
+    if (!user) {
+      setAuthIntent("request");
+      setAuthOpen(true);
+      return;
+    }
     setRequestDetails("");
     setPreferredDate("");
     setConsentToShare(false);
@@ -227,7 +260,12 @@ export default function HomePage() {
         </nav>
         <div className="header-actions">
           <button className="theme-toggle" type="button" onClick={() => setTheme((current) => current === "light" ? "dark" : "light")} aria-label={"Switch to " + (theme === "light" ? "dark" : "light") + " theme"} aria-pressed={theme === "dark"}><span aria-hidden="true">{theme === "light" ? "☾" : "☀"}</span><span className="theme-toggle-label">{theme === "light" ? "Dark" : "Light"}</span></button>
-          <button className="button button-quiet" type="button" onClick={() => setDialog("listing")}>Business sign up</button>
+          {user ? (
+            <button className="button button-quiet" type="button" onClick={async () => { await getSupabaseBrowserClient()?.auth.signOut(); }} title={user.email ?? "Signed in"}>Sign out</button>
+          ) : (
+            <button className="button button-quiet" type="button" onClick={() => setAuthOpen(true)}>Sign in</button>
+          )}
+          <button className="button button-quiet" type="button" onClick={openListing}>Business sign up</button>
           <button className="button button-primary header-cta" type="button" onClick={() => setDialog("listing")}>List your business <span aria-hidden="true">↗</span></button>
         </div>
       </header>
@@ -369,6 +407,18 @@ export default function HomePage() {
         <div className="footer-top"><div><Logo /><p>Helping people discover businesses with more clarity and control.</p></div><div className="footer-links"><a href="#explore">Explore</a><a href="#businesses">For businesses</a><a href="#privacy">Privacy promise</a><a href="#how-it-works">How it works</a></div><div className="footer-free"><b>Basic listing is free.</b><span>Better tools when you need them.</span></div></div>
         <div className="footer-bottom"><span>© 2026 BizBridge · Working name, subject to availability checks</span><span>Preview only · No real customer data collected</span></div>
       </footer>
+
+      {authOpen && (
+        <AuthDialog
+          onClose={() => { setAuthOpen(false); setAuthIntent(null); }}
+          onAuthenticated={(authenticatedUser) => {
+            setUser(authenticatedUser);
+            setAuthOpen(false);
+            if (authIntent) setDialog(authIntent);
+            setAuthIntent(null);
+          }}
+        />
+      )}
 
       {selectedBusiness && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedBusiness(null); }}>
