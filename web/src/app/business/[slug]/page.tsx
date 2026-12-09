@@ -19,18 +19,14 @@ type PublicProfile = {
 
 export default function BusinessProfilePage() {
   const params = useParams<{ slug: string }>();
+  const supabase = getSupabaseBrowserClient();
   const [business, setBusiness] = useState<PublicProfile | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [unavailable, setUnavailable] = useState(false);
+  const [loading, setLoading] = useState(() => Boolean(supabase));
+  const [unavailable, setUnavailable] = useState(() => !supabase);
 
   useEffect(() => {
     let active = true;
-    const supabase = getSupabaseBrowserClient();
-    if (!supabase) {
-      setUnavailable(true);
-      setLoading(false);
-      return;
-    }
+    if (!supabase) return;
 
     supabase
       .from("businesses")
@@ -47,7 +43,7 @@ export default function BusinessProfilePage() {
       });
 
     return () => { active = false; };
-  }, [params.slug]);
+  }, [params.slug, supabase]);
 
   const location = business?.business_locations?.find((item) => item.is_primary) ?? business?.business_locations?.[0];
   const locationLabel = [location?.area, location?.city, location?.state].filter(Boolean).join(", ");
