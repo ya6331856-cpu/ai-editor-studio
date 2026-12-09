@@ -1,8 +1,10 @@
-# FutureNet Social — Web foundation
+# BizBridge Web MVP
 
-This folder contains the first web-first FutureNet Social interface. The existing Flutter AI Editor Studio remains untouched at the repository root.
+A mobile-friendly, privacy-first business discovery and service marketplace prototype.
 
 ## Run locally
+
+Requires Node.js 22 or later.
 
 ```bash
 cd web
@@ -12,7 +14,7 @@ npm run dev
 
 Open http://localhost:3000.
 
-## Verification
+## Quality checks
 
 ```bash
 npm run lint
@@ -21,11 +23,16 @@ npm test
 npm run build
 ```
 
-## Current scope
+## Included in this preview
 
-- Responsive social feed shell and mobile navigation
-- Local-only post composer and appreciation toggle
-- Preview discovery topics and creator/AI entry points
-- No real authentication, database, media upload, messaging, AI execution, or payments yet
+- Responsive business discovery interface.
+- Category and text search filters.
+- List and illustrative map views.
+- Demo business profiles and service request flow.
+- Free basic business listing entry point.
+- Privacy-first messaging and contact principles.
+- Local-only preview forms that do not send or persist personal data.
 
-All visible sample posts are demo data. Do not treat local preview interactions as persisted or published content.
+## Not connected yet
+
+This is a visual and interaction prototype. It does not yet use real business data, live map tiles/geocoding, login, Supabase, document checks, messaging, payment processing or booking fulfilment. All business names, ratings and verification labels are sample data and are not real endorsements or completed checks.

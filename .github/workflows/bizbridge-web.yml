@@ -1,25 +1,25 @@
-name: FutureNet Web
+name: BizBridge Web
 
 on:
   workflow_dispatch:
   push:
     branches:
       - main
-      - futurenet/stage-1-web-foundation
+      - business-platform/mvp
     paths:
       - "web/**"
-      - ".github/workflows/futurenet-web.yml"
+      - ".github/workflows/bizbridge-web.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: futurenet-web-${{ github.ref }}
+  group: bizbridge-web-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   verify:
-    name: Lint, test, and build web app
+    name: Lint, typecheck, test and build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
