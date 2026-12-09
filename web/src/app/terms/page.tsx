@@ -43,7 +43,7 @@ export default function TermsPage() {
         <p>Nothing in these draft terms excludes rights or remedies that cannot lawfully be excluded. Final provisions covering liability, dispute handling, governing law and jurisdiction must be completed by the platform operator with qualified legal advice before launch.</p>
 
         <h2>10. Updates and contact</h2>
-        <p>We may revise these terms as the platform evolves. Material changes should be communicated clearly and, where required, fresh acceptance should be requested. The operator's legal name and contact details will be added before public launch.</p>
+        <p>We may revise these terms as the platform evolves. Material changes should be communicated clearly and, where required, fresh acceptance should be requested. The operator&apos;s legal name and contact details will be added before public launch.</p>
 
         <div className="policy-notice"><strong>Before launch:</strong> Operator identity, registered/contact address, support route, complaint handling, dispute process and final legal wording remain to be confirmed. Do not treat this preview as a final enforceable contract.</div>
         <Link className="button button-primary" href="/">Back to BizBridge</Link>
