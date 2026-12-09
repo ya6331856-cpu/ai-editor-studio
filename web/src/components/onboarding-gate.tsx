@@ -2,8 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import type { Session } from "@supabase/supabase-js";
+import { getSupabaseBrowserClient } from "@/lib/supabase";
 
 const CONSENT_KEY = "bizbridge_onboarding_v1";
+const TERMS_VERSION = "terms-preview-2026-12-09-v1";
+const PRIVACY_VERSION = "privacy-preview-2026-12-09-v1";
+const TERMS_VERSION_KEY = "bizbridge_terms_version";
+const PRIVACY_VERSION_KEY = "bizbridge_privacy_version";
 
 export default function OnboardingGate() {
   const pathname = usePathname();
@@ -12,13 +18,62 @@ export default function OnboardingGate() {
   const [termsChecked, setTermsChecked] = useState(false);
   const [privacyAcknowledged, setPrivacyAcknowledged] = useState(false);
 
+  function recordAcceptanceForSession(session: Session | null) {
+    if (!session) return;
+
+    try {
+      if (
+        window.localStorage.getItem(CONSENT_KEY) !== "accepted" ||
+        window.localStorage.getItem(TERMS_VERSION_KEY) !== TERMS_VERSION ||
+        window.localStorage.getItem(PRIVACY_VERSION_KEY) !== PRIVACY_VERSION
+      ) return;
+    } catch {
+      return;
+    }
+
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+
+    void supabase.functions.invoke("record-policy-acceptance", {
+      body: {
+        termsVersion: TERMS_VERSION,
+        privacyVersion: PRIVACY_VERSION,
+        termsAccepted: true,
+        privacyAcknowledged: true,
+      },
+    }).then(({ error }) => {
+      if (error) console.warn("BizBridge policy acceptance sync is pending:", error.message);
+    }).catch((error: unknown) => {
+      console.warn("BizBridge policy acceptance sync is pending:", error);
+    });
+  }
+
   useEffect(() => {
     try {
-      setAccepted(window.localStorage.getItem(CONSENT_KEY) === "accepted");
+      const currentAcceptance =
+        window.localStorage.getItem(CONSENT_KEY) === "accepted" &&
+        window.localStorage.getItem(TERMS_VERSION_KEY) === TERMS_VERSION &&
+        window.localStorage.getItem(PRIVACY_VERSION_KEY) === PRIVACY_VERSION;
+      setAccepted(currentAcceptance);
     } catch {
       setAccepted(false);
     }
     setReady(true);
+
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+
+    // Check an existing session and also listen for a later OTP sign-in.
+    void supabase.auth.getSession().then(({ data }) => {
+      recordAcceptanceForSession(data.session);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      // Defer the network call until after the auth callback has returned.
+      window.setTimeout(() => recordAcceptanceForSession(session), 0);
+    });
+
+    return () => subscription.unsubscribe();
   }, []);
 
   // Keep policy documents directly accessible before the user accepts.
@@ -29,12 +84,21 @@ export default function OnboardingGate() {
     if (!termsChecked || !privacyAcknowledged) return;
     try {
       window.localStorage.setItem(CONSENT_KEY, "accepted");
+      window.localStorage.setItem(TERMS_VERSION_KEY, TERMS_VERSION);
+      window.localStorage.setItem(PRIVACY_VERSION_KEY, PRIVACY_VERSION);
       window.localStorage.setItem("bizbridge_onboarding_accepted_at", new Date().toISOString());
     } catch {
       // If storage is unavailable, keep the gate open rather than silently losing the choice.
       return;
     }
+
     setAccepted(true);
+    const supabase = getSupabaseBrowserClient();
+    if (supabase) {
+      void supabase.auth.getSession().then(({ data }) => {
+        recordAcceptanceForSession(data.session);
+      });
+    }
   }
 
   return (
