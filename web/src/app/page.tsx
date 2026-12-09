@@ -167,11 +167,11 @@ export default function HomePage() {
   const [toast, setToast] = useState("");
 
   const filteredBusinesses = useMemo(() => {
-    const filtered = filterBusinesses(businesses, search, category);
+    const filtered = filterBusinesses(businesses, search, category, location);
     if (sortBy === "rating") return [...filtered].sort((a, b) => b.rating - a.rating);
     if (sortBy === "distance") return [...filtered].sort((a, b) => Number.parseFloat(a.distance) - Number.parseFloat(b.distance));
     return filtered;
-  }, [search, category, sortBy]);
+  }, [search, category, location, sortBy]);
 
   function openRequest(business?: Business) {
     if (business) setSelectedBusiness(business);
