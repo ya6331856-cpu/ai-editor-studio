@@ -5,6 +5,7 @@ import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import AuthDialog from "@/components/auth-dialog";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
+import { fetchPublishedBusinesses } from "@/lib/live-directory";
 import {
   businesses,
   categoryFilters,
@@ -105,7 +106,7 @@ function MapPreview({
           );
         })}
         <div className="map-legend">
-          <span><i /> Demo business locations</span>
+          <span><i /> {items.every((item) => item.isDemo !== false) ? "Demo business locations" : "Illustrative listing positions"}</span>
           <span className="legend-hint">Select a pin to preview a listing</span>
         </div>
       </div>
@@ -131,15 +132,13 @@ function BusinessCard({
             <p className="business-category">{business.category}</p>
             <h3>{business.name}</h3>
           </div>
-          <span className="demo-badge">DEMO</span>
+          <span className="demo-badge">{business.isDemo === false ? "LISTED" : "DEMO"}</span>
         </div>
         <p className="business-description">{business.description}</p>
         <div className="business-meta">
-          <span className="rating"><b>★</b> {business.rating.toFixed(1)} <small>({business.reviewCount} demo reviews)</small></span>
-          <span className="meta-separator">·</span>
-          <span>{business.distance}</span>
-          <span className="meta-separator">·</span>
-          <span className={business.open ? "open-now" : "closed-now"}>{business.open ? "Open today" : "Closed now"}</span>
+          {business.isDemo !== false ? (
+            <><span className="rating"><b>★</b> {business.rating.toFixed(1)} <small>({business.reviewCount} demo reviews)</small></span><span className="meta-separator">·</span><span>{business.distance}</span><span className="meta-separator">·</span><span className={business.open ? "open-now" : "closed-now"}>{business.open ? "Open today" : "Closed now"}</span></>
+          ) : <><span>{business.area}</span><span className="meta-separator">·</span><span>New listing · ratings not available</span></>}
         </div>
         <div className="business-tags">
           <span className="verification-tag"><VerifiedMark /> {business.verificationLabel}</span>
@@ -172,6 +171,8 @@ export default function HomePage() {
   const [user, setUser] = useState<User | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [authIntent, setAuthIntent] = useState<Dialog>(null);
+  const [directoryBusinesses, setDirectoryBusinesses] = useState<Business[]>(businesses);
+  const [directoryMode, setDirectoryMode] = useState<"sample" | "live">("sample");
 
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
@@ -185,12 +186,22 @@ export default function HomePage() {
     return () => subscription.unsubscribe();
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    fetchPublishedBusinesses(getSupabaseBrowserClient()).then((rows) => {
+      if (!active || !rows?.length) return;
+      setDirectoryBusinesses(rows);
+      setDirectoryMode("live");
+    });
+    return () => { active = false; };
+  }, []);
+
   const filteredBusinesses = useMemo(() => {
-    const filtered = filterBusinesses(businesses, search, category, location);
+    const filtered = filterBusinesses(directoryBusinesses, search, category, location);
     if (sortBy === "rating") return [...filtered].sort((a, b) => b.rating - a.rating);
     if (sortBy === "distance") return [...filtered].sort((a, b) => Number.parseFloat(a.distance) - Number.parseFloat(b.distance));
     return filtered;
-  }, [search, category, location, sortBy]);
+  }, [directoryBusinesses, search, category, location, sortBy]);
 
   function openListing() {
     if (!user) {
@@ -246,7 +257,7 @@ export default function HomePage() {
     <main id="top" className="site-shell" data-theme={theme}>
       <div className="demo-strip">
         <span className="demo-strip-dot" />
-        Product preview · Sample businesses and reviews only · No real requests are sent
+        {directoryMode === "live" ? "Published business listings · Map positions are illustrative · Requests are not live yet" : "Product preview · Sample businesses and reviews only · No real requests are sent"}
         <a href="#privacy">Privacy promise <span aria-hidden="true">↗</span></a>
       </div>
 
@@ -325,7 +336,7 @@ export default function HomePage() {
 
       <section className="directory-section" id="businesses">
         <div className="section-heading">
-          <div><div className="eyebrow">YOUR NEIGHBOURHOOD, MADE SIMPLE</div><h2>Explore businesses near you</h2><p>Browse the sample directory or switch to the map preview.</p></div>
+          <div><div className="eyebrow">YOUR NEIGHBOURHOOD, MADE SIMPLE</div><h2>Explore businesses near you</h2><p>{directoryMode === "live" ? "Browse published business profiles. Map preview positions are illustrative." : "Browse the sample directory or switch to the map preview."}</p></div>
           <div className="view-switch" role="group" aria-label="Choose result view">
             <button type="button" className={view === "list" ? "view-button selected" : "view-button"} onClick={() => setView("list")}><span>☷</span> List</button>
             <button type="button" className={view === "map" ? "view-button selected" : "view-button"} onClick={() => setView("map")}><span>⌖</span> Map</button>
@@ -341,7 +352,7 @@ export default function HomePage() {
         </div>
 
         <div className="results-toolbar">
-          <div><b>{filteredBusinesses.length} sample businesses</b><span> near {location || "your area"}</span></div>
+          <div><b>{filteredBusinesses.length} {directoryMode === "live" ? "published listings" : "sample businesses"}</b><span> near {location || "your area"}</span></div>
           <label className="sort-label">Sort by <select aria-label="Sort businesses" value={sortBy} onChange={(event) => setSortBy(event.target.value as "recommended" | "rating" | "distance")}><option value="recommended">Recommended</option><option value="rating">Top rated</option><option value="distance">Nearest first</option></select></label>
         </div>
 
@@ -353,7 +364,7 @@ export default function HomePage() {
               )) : (
                 <div className="empty-state"><span>⌕</span><h3>No matches in this demo</h3><p>Try another category or a broader search term.</p><button className="button button-secondary" type="button" onClick={() => { setSearch(""); setCategory("All"); }}>Clear filters</button></div>
               )}
-              <div className="load-more-note">You’re viewing sample listings. Real businesses will appear after onboarding.</div>
+              <div className="load-more-note">{directoryMode === "live" ? "Showing published businesses from the BizBridge directory." : "You’re viewing sample listings. Real businesses will appear after onboarding."}</div>
             </div>
             <aside className="directory-aside">
               <MapPreview items={filteredBusinesses} onSelect={setSelectedBusiness} />
@@ -414,12 +425,12 @@ export default function HomePage() {
             <button className="modal-close" type="button" onClick={() => setSelectedBusiness(null)} aria-label="Close business profile">×</button>
             <div className="profile-header">
               <div className={"business-avatar profile-avatar " + selectedBusiness.tone}>{selectedBusiness.initials}</div>
-              <div><span className="demo-badge">DEMO PROFILE</span><h2 id="profile-title">{selectedBusiness.name}</h2><p>{selectedBusiness.category} · {selectedBusiness.area}</p></div>
+              <div><span className="demo-badge">{selectedBusiness.isDemo === false ? "PUBLISHED LISTING" : "DEMO PROFILE"}</span><h2 id="profile-title">{selectedBusiness.name}</h2><p>{selectedBusiness.category} · {selectedBusiness.area}</p></div>
             </div>
-            <div className="profile-verification"><VerifiedMark /><span><b>{selectedBusiness.verificationLabel}</b><small>Illustrative badge only — no real verification has been performed.</small></span></div>
+            <div className="profile-verification"><VerifiedMark /><span><b>{selectedBusiness.verificationLabel}</b><small>{selectedBusiness.isDemo === false ? "This listing has not completed BizBridge verification." : "Illustrative badge only — no real verification has been performed."}</small></span></div>
             <p className="profile-description">{selectedBusiness.description}</p>
-            <div className="profile-stats"><div><b>{selectedBusiness.rating.toFixed(1)} ★</b><small>Sample rating</small></div><div><b>{selectedBusiness.distance}</b><small>Approx. distance</small></div><div><b>{selectedBusiness.open ? "Open" : "Closed"}</b><small>Sample hours</small></div></div>
-            <h3>Services shown in this preview</h3>
+            {selectedBusiness.isDemo !== false && <div className="profile-stats"><div><b>{selectedBusiness.rating.toFixed(1)} ★</b><small>Sample rating</small></div><div><b>{selectedBusiness.distance}</b><small>Approx. distance</small></div><div><b>{selectedBusiness.open ? "Open" : "Closed"}</b><small>Sample hours</small></div></div>}
+            <h3>{selectedBusiness.isDemo === false ? "Listed services" : "Services shown in this preview"}</h3>
             <div className="profile-services">{selectedBusiness.services.map((service) => <span key={service}>{service}</span>)}</div>
             <div className="profile-privacy"><span>⌑</span><p>This profile preview does not show a private phone number. You decide whether to send an enquiry.</p></div>
             <button className="button button-primary profile-request" type="button" onClick={() => openRequest(selectedBusiness)}>Request this service <span aria-hidden="true">↗</span></button>
@@ -434,7 +445,7 @@ export default function HomePage() {
               <button className="modal-close" type="button" onClick={() => setDialog(null)} aria-label="Close request form">×</button>
               <div className="dialog-icon">↗</div><div className="eyebrow">YOU ARE IN CONTROL</div>
               <h2 id="request-title">Request a service</h2>
-              <p className="dialog-description">{selectedBusiness ? "Send a demo request to " + selectedBusiness.name + "." : "Describe what you need and choose a provider after comparing options."}</p>
+              <p className="dialog-description">{selectedBusiness ? (selectedBusiness.isDemo === false ? "Requests are not connected yet. This is a preview for " + selectedBusiness.name + "." : "Send a demo request to " + selectedBusiness.name + ".") : "Describe what you need and choose a provider after comparing options."}</p>
               <form onSubmit={submitRequest}>
                 <label className="form-label">What do you need? <textarea required rows={4} value={requestDetails} onChange={(event) => setRequestDetails(event.target.value)} placeholder="Describe the service, issue or work…" /></label>
                 <label className="form-label">Preferred date <input type="date" value={preferredDate} onChange={(event) => setPreferredDate(event.target.value)} /></label>

@@ -12,6 +12,7 @@ export type Business = {
   initials: string;
   tone: string;
   open: boolean;
+  isDemo?: boolean;
 };
 
 export const categoryFilters = [
