@@ -1,10 +1,12 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import {
   businesses,
   categoryFilters,
   filterBusinesses,
+  mayShareCustomerDetails,
   type Business,
 } from "@/lib/directory";
 
@@ -158,19 +160,24 @@ export default function HomePage() {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [requestDetails, setRequestDetails] = useState("");
   const [preferredDate, setPreferredDate] = useState("");
+  const [consentToShare, setConsentToShare] = useState(false);
+  const [sortBy, setSortBy] = useState<"recommended" | "rating" | "distance">("recommended");
   const [listingName, setListingName] = useState("");
   const [listingCategory, setListingCategory] = useState("Home services");
   const [toast, setToast] = useState("");
 
-  const filteredBusinesses = useMemo(
-    () => filterBusinesses(businesses, search, category),
-    [search, category],
-  );
+  const filteredBusinesses = useMemo(() => {
+    const filtered = filterBusinesses(businesses, search, category);
+    if (sortBy === "rating") return [...filtered].sort((a, b) => b.rating - a.rating);
+    if (sortBy === "distance") return [...filtered].sort((a, b) => Number.parseFloat(a.distance) - Number.parseFloat(b.distance));
+    return filtered;
+  }, [search, category, sortBy]);
 
   function openRequest(business?: Business) {
     if (business) setSelectedBusiness(business);
     setRequestDetails("");
     setPreferredDate("");
+    setConsentToShare(false);
     setDialog("request");
     setToast("");
   }
@@ -179,6 +186,14 @@ export default function HomePage() {
     event.preventDefault();
     if (!requestDetails.trim()) {
       setToast("Please describe the service you need.");
+      return;
+    }
+    if (selectedBusiness && !mayShareCustomerDetails({
+      customerStartedRequest: true,
+      explicitConsent: consentToShare,
+      selectedBusinessId: selectedBusiness.id,
+    })) {
+      setToast("Please confirm that you want to share this request with the selected business.");
       return;
     }
     setDialog(null);
@@ -287,7 +302,7 @@ export default function HomePage() {
 
         <div className="results-toolbar">
           <div><b>{filteredBusinesses.length} sample businesses</b><span> near {location || "your area"}</span></div>
-          <label className="sort-label">Sort by <select aria-label="Sort businesses" defaultValue="recommended"><option value="recommended">Recommended</option><option value="rating">Top rated</option><option value="distance">Nearest first</option></select></label>
+          <label className="sort-label">Sort by <select aria-label="Sort businesses" value={sortBy} onChange={(event) => setSortBy(event.target.value as "recommended" | "rating" | "distance")}><option value="recommended">Recommended</option><option value="rating">Top rated</option><option value="distance">Nearest first</option></select></label>
         </div>
 
         {view === "list" ? (
@@ -383,6 +398,7 @@ export default function HomePage() {
               <form onSubmit={submitRequest}>
                 <label className="form-label">What do you need? <textarea required rows={4} value={requestDetails} onChange={(event) => setRequestDetails(event.target.value)} placeholder="Describe the service, issue or work…" /></label>
                 <label className="form-label">Preferred date <input type="date" value={preferredDate} onChange={(event) => setPreferredDate(event.target.value)} /></label>
+                {selectedBusiness && <label className="consent-row"><input type="checkbox" checked={consentToShare} onChange={(event) => setConsentToShare(event.target.checked)} required /><span>I choose to share this service request with {selectedBusiness.name}.</span></label>}
                 <div className="form-privacy-note"><span>⌑</span><p>Preview only: this form does not send or store your request and does not share your number.</p></div>
                 <button className="button button-primary form-submit" type="submit">Preview request <span aria-hidden="true">↗</span></button>
               </form>
