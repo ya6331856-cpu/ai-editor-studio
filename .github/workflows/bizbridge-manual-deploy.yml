@@ -1,0 +1,38 @@
+name: BizBridge One-Time Manual Production Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_production_deploy:
+        description: "Confirm that the current Netlify production branch should be deployed"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bizbridge-manual-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Trigger one Netlify production deploy
+    if: inputs.confirm_production_deploy == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check required Netlify build hook
+        env:
+          NETLIFY_BUILD_HOOK: ${{ secrets.NETLIFY_BUILD_HOOK }}
+        run: |
+          if [ -z "$NETLIFY_BUILD_HOOK" ]; then
+            echo "::error::Add NETLIFY_BUILD_HOOK in GitHub repository Actions secrets before running this workflow."
+            exit 1
+          fi
+      - name: Trigger Netlify build exactly once
+        env:
+          NETLIFY_BUILD_HOOK: ${{ secrets.NETLIFY_BUILD_HOOK }}
+        run: |
+          curl --fail --silent --show-error --request POST "$NETLIFY_BUILD_HOOK"
