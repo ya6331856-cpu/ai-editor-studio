@@ -14,14 +14,14 @@ type Dialog = "request" | "listing" | null;
 type View = "list" | "map";
 
 const categoryIcons: Record<string, string> = {
-  All: "✳",
-  "Home services": "⌂",
-  Health: "✚",
-  Education: "▤",
-  Retail: "◇",
-  Professional: "▧",
-  Automotive: "◉",
-  Food: "♨",
+  All: "✨",
+  "Home services": "🏡",
+  Health: "🩺",
+  Education: "🎓",
+  Retail: "🛍️",
+  Professional: "💼",
+  Automotive: "🚗",
+  Food: "🍽️",
 };
 
 function Logo() {
