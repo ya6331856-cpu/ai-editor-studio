@@ -48,7 +48,7 @@ export default function PrivacyPage() {
         <h2>9. Changes and contact</h2>
         <p>We may update this policy as features change. We will show the effective date and provide a suitable notice for material changes. A verified privacy contact and grievance route must be added before public launch.</p>
 
-        <div className="policy-notice"><strong>Before launch:</strong> The operator's legal name, privacy contact, grievance contact, data-retention schedule, vendor list and final user-rights process still need to be confirmed. This preview text is not a substitute for legal review.</div>
+        <div className="policy-notice"><strong>Before launch:</strong> The operator&apos;s legal name, privacy contact, grievance contact, data-retention schedule, vendor list and final user-rights process still need to be confirmed. This preview text is not a substitute for legal review.</div>
         <Link className="button button-primary" href="/">Back to BizBridge</Link>
       </article>
     </main>
