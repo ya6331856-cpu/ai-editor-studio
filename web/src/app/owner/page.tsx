@@ -9,17 +9,19 @@ import { getSupabaseBrowserClient } from "@/lib/supabase";
 type OwnerBusiness = { id: string; name: string; slug: string; status: string };
 type Membership = { role: "owner" | "manager" | "staff"; business: OwnerBusiness | null };
 type BusinessApplication = { id: string; business_name: string; status: "pending" | "reviewing" | "approved" | "rejected"; created_at: string };
+type OwnerEnquiry = { id: string; business_id: string; message: string; status: string; created_at: string; business: { name: string } | null };
 
 export default function OwnerDashboardPage() {
   const [user, setUser] = useState<User | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [applications, setApplications] = useState<BusinessApplication[]>([]);
+  const [enquiries, setEnquiries] = useState<OwnerEnquiry[]>([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
 
   const loadMemberships = useCallback(async (currentUser: User | null) => {
-    if (!currentUser) { setMemberships([]); setApplications([]); setLoading(false); return; }
+    if (!currentUser) { setMemberships([]); setApplications([]); setEnquiries([]); setLoading(false); return; }
     const supabase = getSupabaseBrowserClient();
     if (!supabase) { setMessage("Owner workspace configuration is not available yet."); setLoading(false); return; }
     setLoading(true);
@@ -36,10 +38,25 @@ export default function OwnerDashboardPage() {
       setMessage("We could not load all of your business workspace data. Please try again later.");
       setMemberships([]);
       setApplications([]);
+      setEnquiries([]);
     } else {
-      setMessage("");
-      setMemberships((membershipResult.data ?? []) as unknown as Membership[]);
+      const nextMemberships = (membershipResult.data ?? []) as unknown as Membership[];
+      const managedBusinessIds = nextMemberships
+        .filter((membership) => membership.role === "owner" || membership.role === "manager")
+        .map((membership) => membership.business?.id)
+        .filter((id): id is string => Boolean(id));
+      const enquiryResult = managedBusinessIds.length
+        ? await supabase.from("enquiries")
+            .select("id, business_id, message, status, created_at, business:businesses(name)")
+            .in("business_id", managedBusinessIds)
+            .order("created_at", { ascending: false })
+            .limit(50)
+        : { data: [], error: null };
+
+      setMessage(enquiryResult.error ? "Business access loaded, but enquiries could not be retrieved." : "");
+      setMemberships(nextMemberships);
       setApplications((applicationResult.data ?? []) as BusinessApplication[]);
+      setEnquiries((enquiryResult.data ?? []) as unknown as OwnerEnquiry[]);
     }
     setLoading(false);
   }, []);
@@ -66,6 +83,7 @@ export default function OwnerDashboardPage() {
     setUser(null);
     setMemberships([]);
     setApplications([]);
+    setEnquiries([]);
   }
 
   return (
@@ -100,6 +118,19 @@ export default function OwnerDashboardPage() {
                 </article>)}
               </div>
             </section>}
+            {enquiries.length > 0 && <section aria-labelledby="enquiries-title" style={{ marginTop: 32 }}>
+              <div className="results-toolbar"><b id="enquiries-title">Recent customer enquiries</b><span className="sort-label">Latest 50 · Owner/manager access</span></div>
+              <div className="business-list">
+                {enquiries.map((enquiry) => <article className="business-card" key={enquiry.id}>
+                  <div className="business-avatar blue">↗</div>
+                  <div className="business-main">
+                    <div className="business-title-row"><div className="business-title-wrap"><p className="business-category">{enquiry.business?.name ?? "Your business"}</p><h3>{enquiry.status.toUpperCase()}</h3></div><span className="sort-label">{new Date(enquiry.created_at).toLocaleDateString()}</span></div>
+                    <p className="business-description">{enquiry.message}</p>
+                    <p className="sort-label">No customer phone number or email is shown here.</p>
+                  </div>
+                </article>)}
+              </div>
+            </section>}
             {memberships.length > 0 && <section aria-labelledby="workspaces-title">
             <div className="results-toolbar"><b id="workspaces-title">{memberships.length} business workspace{memberships.length === 1 ? "" : "s"}</b><span className="sort-label">Private membership data</span></div>
             <div className="business-list">
@@ -116,7 +147,7 @@ export default function OwnerDashboardPage() {
               })}
             </div>
             </section>}
-            <div className="privacy-note" style={{ marginTop: 28 }}><strong>Workspace features are being connected</strong><p>Business editing, service management, locations, enquiry replies and team permissions will be enabled only after their secure workflows and database policies are ready.</p></div>
+            <div className="privacy-note" style={{ marginTop: 28 }}><strong>Workspace features are being connected</strong><p>Business editing, service management, locations, enquiry replies and team permissions will be enabled only after their secure workflows and database policies are ready. This first view is read-only.</p></div>
           </>
         )}
       </section>
