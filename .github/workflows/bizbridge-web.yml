@@ -1,0 +1,44 @@
+name: BizBridge Web
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - business-platform/mvp
+    paths:
+      - "web/**"
+      - ".github/workflows/bizbridge-web.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bizbridge-web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, typecheck, test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Lint
+        run: npm run lint
+      - name: Type check
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Production build
+        run: npm run build
